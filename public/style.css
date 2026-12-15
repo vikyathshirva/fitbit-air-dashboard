@@ -266,6 +266,7 @@ button:disabled { opacity: .7; cursor: progress; }
 }
 #sets:hover { background: #ffffff16; border-color: #ffffff50; }
 .set-controls { display: flex; gap: 8px; align-items: center; }
+#sets-mode, #sets { white-space: nowrap; flex: none; }
 #sets-mode {
   pointer-events: auto;
   height: 34px;
@@ -321,13 +322,13 @@ button:disabled { opacity: .7; cursor: progress; }
 }
 #rest {
   pointer-events: none;
-  position: relative;
-  width: 18px;
-  height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   --progress: 0;
   --ring: #ffb73e;
 }
-.rest-ring { position: absolute; inset: 0; width: 18px; height: 18px; transform: rotate(-90deg); }
+.rest-ring { flex: none; width: 18px; height: 18px; transform: rotate(-90deg); }
 .rest-ring circle { fill: none; stroke-width: 4; }
 .rest-ring .track { stroke: #ffffff1c; }
 .rest-ring .fill {
@@ -337,11 +338,13 @@ button:disabled { opacity: .7; cursor: progress; }
   stroke-dashoffset: calc(97.4 * (1 - var(--progress)));
   transition: stroke-dashoffset .3s, stroke .2s;
 }
-#rest-label { display: none; }
+#rest-label { font-size: 12px; font-weight: 600; letter-spacing: -.01em; color: #ffd18a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#rest[data-state="working"] #rest-label { color: #ff8a94; }
 #rest[data-state="working"] { --ring: #ff3547; }
 #rest[data-state="working"] .rest-ring .fill { animation: ringpulse 1.2s ease-in-out infinite; }
 #rest[data-state="ready"] { --ring: #45e7a4; }
 #rest[data-state="ready"] .rest-ring .track { stroke: #45e7a4; }
+#rest[data-state="ready"] #rest-label { color: #45e7a4; }
 @keyframes ringpulse { 50% { opacity: .45; } }
 #record[data-recording] {
   background: #ff2f45;
@@ -685,7 +688,8 @@ dialog p { color: #aaa7ae; font-size: 14px; line-height: 1.45; margin: 9px 0 16p
   /* Tall layouts: below the ring and above the pulse trace. */
   #set-row { top: calc(var(--center) + 1.1 * var(--radius)); }
   #sets-mode, #sets { height: 30px; font-size: 12px; }
-  #rest, .rest-ring { width: 16px; height: 16px; }
+  .rest-ring { width: 16px; height: 16px; }
+  #rest-label { font-size: 11px; }
   .history { height: 24%; bottom: max(3.5dvh, env(safe-area-inset-bottom)); }
 }
 @media (max-width: 850px) {

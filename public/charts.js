@@ -749,7 +749,7 @@ function createHistory(canvas, zones, records) {
 export function createMonitor(zones, records, options = {}) {
   const particles = document.getElementById('particles');
   const halo = createHalo(particles, zones);
-  // The app shows a monitor sweep; the browser keeps the scrolling trace.
+  // Monitor sweep by default; the scrolling trace remains available.
   const trace = (options.sweep ? createTrace : createScrollingTrace)(
     document.getElementById('trace'),
     particles.parentElement

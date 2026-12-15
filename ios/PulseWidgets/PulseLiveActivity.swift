@@ -87,7 +87,8 @@ private struct LockScreenView: View {
     }
 }
 
-/// Compact set state beside the BPM, colored so readiness reads at a glance.
+/// Small ring plus a word beside the BPM: amber filling as heart rate comes
+/// down to the rest target, green when ready, red during a set.
 private struct RestPill: View {
     let rest: PulseActivityAttributes.RestInfo
 
@@ -99,13 +100,23 @@ private struct RestPill: View {
         }
     }
 
+    private var progress: Double {
+        rest.state == "resting" ? min(1, max(0, rest.progress ?? 0)) : 1
+    }
+
     var body: some View {
-        Text(rest.short)
-            .font(.caption2.weight(.bold)).monospacedDigit()
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(color.opacity(0.85), in: Capsule())
-            .foregroundStyle(rest.state == "ready" ? Color.black : Color.white)
-            .lineLimit(1).fixedSize()
+        HStack(spacing: 5) {
+            ZStack {
+                Circle().stroke(color.opacity(rest.state == "ready" ? 1 : 0.25), lineWidth: 3)
+                Circle().trim(from: 0, to: progress).stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 14, height: 14)
+            Text(rest.short)
+                .font(.caption.weight(.bold)).monospacedDigit()
+                .foregroundStyle(color)
+                .lineLimit(1).fixedSize()
+        }
     }
 }
 

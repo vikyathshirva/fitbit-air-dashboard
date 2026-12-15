@@ -41,7 +41,7 @@ const zones = [
   { name: 'Zone 3', start: 140, color: '#ffb73e' },
 ];
 const records = { high: null, low: null };
-const draw = createMonitor(zones, records, { sweep: Boolean(window.pulseWatch) });
+const draw = createMonitor(zones, records, { sweep: true });
 const zoneText = document.getElementById('active-zone');
 const ranges = document.getElementById('ranges');
 const settings = document.getElementById('zone-settings');
@@ -308,15 +308,20 @@ function renderRest(now) {
   if (!show) return;
   restBar.dataset.state = info.state;
   restBar.title = restText(info);
-  let fraction = 1;
+  const fraction = restProgress(info);
   let label = '';
-  if (info.state === 'working') label = 'S' + info.set;
-  else if (info.state === 'resting') {
-    label = shortClock(info.restElapsed);
-    fraction = info.peak && bpm ? Math.min(1, Math.max(0, (info.peak - bpm) / Math.max(1, info.peak - info.target))) : 0;
-  } else label = '✓';
+  if (info.state === 'working') label = 'Set ' + info.set;
+  else if (info.state === 'resting') label = 'Rest ' + shortClock(info.restElapsed);
+  else label = 'Ready';
   if (restLabel.textContent !== label) restLabel.textContent = label;
   restBar.style.setProperty('--progress', fraction.toFixed(3));
+}
+
+// How far heart rate has come down from the set's peak towards the target.
+function restProgress(info) {
+  if (info.state !== 'resting') return 1;
+  if (!info.peak || !bpm) return 0;
+  return Math.min(1, Math.max(0, (info.peak - bpm) / Math.max(1, info.peak - info.target)));
 }
 
 function readyCue() {
@@ -638,6 +643,7 @@ function restForLive(now) {
     peak: info.peak,
     target: info.target,
     elapsed: info.restElapsed === null ? null : Math.round(info.restElapsed),
+    progress: Math.round(restProgress(info) * 100) / 100,
   };
 }
 

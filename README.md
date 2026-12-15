@@ -6,7 +6,7 @@ A single-screen, local heart-rate monitor for the Fitbit Air. Start with `npm st
 2. Choose **Connect Fitbit** in Pulse, select the band and confirm pairing.
 3. When **Live** appears, the number and 60-second graph show Bluetooth readings. Press **F** to toggle full screen and **Esc** to exit.
 
-Preview runs on illustrative data until pairing. The pulse animation is generated from BPM; the browser shows a scrolling trace and the iPhone app a monitor-style sweep. It does not record an electrical ECG or show beat-to-beat rhythm. If the band reports lost contact or stops sending readings for six seconds, Pulse clears the current value and waits for a signal.
+Preview runs on illustrative data until pairing. The pulse animation is generated from BPM and drawn as a monitor-style sweep. It does not record an electrical ECG or show beat-to-beat rhythm. If the band reports lost contact or stops sending readings for six seconds, Pulse clears the current value and waits for a signal.
 
 The graph legend controls the display ranges. Click it to edit the starting BPM of each zone. The initial settings are red below 100, blue for Zone 1 (100–119), green for Zone 2 (120–139) and amber for Zone 3 (140+). These are example colors and cutoffs, independent of Fitbit's personalized zones. The active zone appears under the digits and adds a matching strand to the red ring.
 

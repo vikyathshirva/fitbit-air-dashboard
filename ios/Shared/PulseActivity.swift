@@ -23,6 +23,7 @@ struct PulseActivityAttributes: ActivityAttributes {
         var peak: Int?
         var target: Int
         var elapsed: Int?
+        var progress: Double?
 
         var text: String {
             switch state {
