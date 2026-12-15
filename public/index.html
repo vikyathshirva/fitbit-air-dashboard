@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#040405">
+  <meta name="color-scheme" content="dark">
+  <title>Pulse · Heart rate</title>
+  <link rel="icon" href="/pulse.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="monitor" data-state="preview">
+    <header>
+      <div class="identity">
+        <h1>
+          <svg class="logo" viewBox="0 0 38 32" fill="none" aria-hidden="true">
+            <path d="M2 16H8L13 3L20 29L25.5 10L29 16H36" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Pulse
+        </h1>
+        <span class="status" id="status" role="status">Preview</span>
+      </div>
+      <button type="button" id="insights" aria-haspopup="dialog" aria-controls="insights-panel" title="Session insights · Press R at the end of exercise to measure recovery">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 16v-5M8 16V4m5 12V8m5 8V2"/>
+        </svg>
+        <span id="insights-label">Insights</span>
+      </button>
+      <button type="button" id="burn" aria-haspopup="dialog" aria-controls="calorie-settings">
+        <svg viewBox="0 0 24 24" width="18" height="20" fill="currentColor" aria-hidden="true">
+          <path d="M13 1.3c1.3 6.2-5.2 7.7-3.3 12.1 1 .1 2.6-1.5 2.8-3.1 2.8 2.6 3.2 4.8 1.5 7.5 3.3-1.3 4.4-5.6 3.2-8.7 2.2 1.7 3.3 4 3.3 6.4a8.5 8.5 0 0 1-17 0c0-3.6 1.5-6.1 4.6-8.9-.3 1.6-.3 2.6.2 3.3C8.7 6.3 12.4 5.3 13 1.3Z"/>
+        </svg>
+        <span id="kcal">Set up calories</span>
+      </button>
+      <div class="actions">
+        <button id="pair" type="button" title="Enable Share heart rate in Google Health, then select your Fitbit Air">
+          <svg width="18" height="20" viewBox="0 0 18 22" fill="none" aria-hidden="true">
+            <path d="m3.5 5.5 11 11L9 21V1l5.5 4.5-11 11" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>
+          </svg>
+          <span>Connect Fitbit</span>
+        </button>
+        <button id="fullscreen" type="button" aria-label="Enter full screen" title="Enter full screen (F)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path class="expand" d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15"/>
+            <path class="shrink" d="M9 4V9H4 M20 9H15V4 M15 20V15H20 M4 15H9V20"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="message" role="alert" hidden></div>
+    <section class="display" aria-label="Heart rate monitor" aria-description="The animated pulse is generated from BPM. The lower graph shows the last minute of readings.">
+      <div class="scope"></div>
+      <canvas id="trace" aria-hidden="true"></canvas>
+      <div class="aura">
+        <canvas id="particles" aria-hidden="true"></canvas>
+      </div>
+      <div class="reading">
+        <svg class="heart" viewBox="0 0 40 36" aria-hidden="true">
+          <defs><linearGradient id="red" x1="0%" y1="10%" x2="25%" y2="90%">
+            <stop stop-color="#ff5a64"/><stop offset=".5" stop-color="#ff263b"/><stop offset="1" stop-color="#ee1029"/>
+          </linearGradient></defs>
+          <path fill="url(#red)" d="M20 34C17 34 1.25 22.2 1.25 11.8 1.25.75 14.4-2.3 20 6.6 25.6-2.3 38.75.75 38.75 11.8 38.75 22.2 23 34 20 34Z"/>
+        </svg>
+        <output id="bpm" aria-live="off"></output>
+        <div class="unit"><span aria-hidden="true">BPM</span><span id="active-zone"></span></div>
+      </div>
+    </section>
+
+    <figure class="history">
+      <figcaption>
+        <span class="chart-title"><strong>Heart rate</strong>Last 60 seconds</span>
+        <button type="button" id="legend" aria-haspopup="dialog" aria-controls="zone-settings" title="Time in each zone this session · Edit thresholds and view the last session">
+          <span class="timer-label">Time in zone</span>
+          <span id="ranges"></span>
+          <svg viewBox="0 0 20 20" width="17" height="17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" aria-hidden="true">
+            <path d="M2 6h3m4 0h9M2 14h9m4 0h3"/>
+            <circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/>
+          </svg>
+          <span class="sr-only">Edit zone thresholds</span>
+        </button>
+      </figcaption>
+      <dl class="records">
+        <div>
+          <dt>Session high</dt>
+          <dd><span class="arrow" aria-hidden="true">↑</span><span id="high">—</span></dd>
+        </div>
+        <div>
+          <dt>Session low</dt>
+          <dd><span class="arrow" aria-hidden="true">↓</span><span id="low">—</span></dd>
+        </div>
+      </dl>
+      <canvas id="history" role="img" aria-label="Preview heart rate over the last 60 seconds"></canvas>
+    </figure>
+    <dialog id="zone-settings" aria-labelledby="zone-title">
+      <form id="zones">
+        <h2 id="zone-title">Heart rate zones</h2>
+        <p>Set the starting BPM for each color. Below Zone 1, the ring stays red.</p>
+        <div id="zone-fields"></div>
+        <p id="zone-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" id="cancel">Cancel</button>
+          <button type="submit" id="save">Save zones</button>
+        </div>
+      </form>
+      <details id="last-session" hidden>
+        <summary>Last session <span id="last-date"></span></summary>
+        <dl id="last-totals"></dl>
+        <button type="button" id="clear-summary">Clear saved summary</button>
+      </details>
+    </dialog>
+    <dialog id="insights-panel" aria-labelledby="insights-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="insights-title">Session insights</h2>
+          <div class="session-meta"><span id="insights-state"></span> · <span id="tracked"></span> tracked</div>
+        </div>
+        <button id="close-insights" type="button" aria-label="Close insights" autofocus>
+          <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M4 14 14 4"/></svg>
+        </button>
+      </div>
+      <dl class="metrics">
+        <div><dt>Average</dt><dd><span id="session-average">—</span> <small>bpm</small></dd></div>
+        <div><dt>Live effort</dt><dd><span id="effort">—</span><small>%</small></dd></div>
+        <div><dt>Training load</dt><dd><span id="load">—</span> <small>pts</small></dd></div>
+      </dl>
+      <p id="insights-note" hidden></p>
+      <section class="recovery" aria-labelledby="recovery-title">
+        <div class="panel-heading">
+          <h3 id="recovery-title">Heart rate recovery</h3>
+          <span id="recovery-status"></span>
+        </div>
+        <div id="recovery-data" hidden>
+          <svg viewBox="0 0 360 84" preserveAspectRatio="none" id="recovery-plot" aria-hidden="true">
+            <defs>
+              <linearGradient id="recovery-fill" x2="0" y2="1">
+                <stop stop-color="#ff465b" stop-opacity=".26"/>
+                <stop offset="1" stop-color="#ff465b" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path d="M5 5V80 M180 5V80 M355 5V80 M5 42H355" stroke="#ffffff27" stroke-dasharray="3 4" fill="none"/>
+            <path id="recovery-area" fill="url(#recovery-fill)"/>
+            <path id="recovery-line" fill="none" stroke="#ff5362" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+            <g id="recovery-points" fill="#171416" stroke="#ff626d" stroke-width="2"></g>
+          </svg>
+          <dl class="metrics checkpoints" aria-live="polite">
+            <div><dt>At finish</dt><dd id="finish-rate"></dd></div>
+            <div><dt>1 minute</dt><dd id="after-one"></dd></div>
+            <div><dt>2 minutes</dt><dd id="after-two"></dd></div>
+          </dl>
+        </div>
+        <p id="recovery-help"></p>
+        <button type="button" id="recovery-action" aria-keyshortcuts="r">Start recovery</button>
+      </section>
+      <button type="button" id="edit-metrics" aria-haspopup="dialog" aria-controls="calorie-settings">
+        <span>Heart rate profile</span><span id="profile-summary"></span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+      <details id="metric-methods">
+        <summary>How these metrics work</summary>
+        <p>Average BPM weights each reading by the time it covered. Gaps after a signal timeout are excluded.</p>
+        <p>Live effort shows the percentage of your <a href="https://pubmed.ncbi.nlm.nih.gov/39893599/" target="_blank" rel="noreferrer">heart rate reserve</a> in use. Resting BPM is 0% and your maximum is 100%. Values below rest display as 0%.</p>
+        <p><a href="https://doi.org/10.1093/eurheartj/ehaf1018" target="_blank" rel="noreferrer">Edwards training load</a> gives 1–5 points per minute starting at 50%, 60%, 70%, 80% and 90% of maximum BPM. It uses fixed bands independent of the graph colors. Compare similar workouts with the same maximum.</p>
+        <p><a href="https://pubmed.ncbi.nlm.nih.gov/39325720/" target="_blank" rel="noreferrer">Recovery</a> compares your finish BPM with the last reading within two seconds before or at each checkpoint. Wrist readings can lag. These numbers describe your session and carry no clinical ratings.</p>
+      </details>
+    </dialog>
+    <dialog id="calorie-settings" aria-labelledby="calorie-title">
+      <form id="calorie-form">
+        <h2 id="calorie-title">Heart rate profile</h2>
+        <p>Pulse uses weight and resting BPM to estimate total calories, including rest. Enter your known maximum BPM for training load and live effort. Leave it blank if unsure.</p>
+        <p id="demo-profile" hidden>Preview uses 70 kg, 65 resting BPM and 190 maximum BPM as examples.</p>
+        <label class="profile-field">Weight
+          <input id="weight" type="number" inputmode="decimal" min="1" max="999" step="any">
+          <small>kg</small>
+        </label>
+        <label class="profile-field">Resting heart rate
+          <input id="resting" type="number" inputmode="numeric" min="1" max="300">
+          <small>BPM</small>
+        </label>
+        <label class="profile-field">Maximum heart rate
+          <input id="maximum" type="number" inputmode="numeric" min="1" max="300">
+          <small>BPM</small>
+        </label>
+        <p id="profile-error" role="alert" hidden></p>
+        <label class="remember"><input id="remember" type="checkbox">Remember my details in this browser</label>
+        <div class="dialog-actions">
+          <button type="button" id="clear-profile" hidden>Remove</button>
+          <button type="button" id="cancel-profile">Cancel</button>
+          <button type="submit" id="apply-profile">Apply</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

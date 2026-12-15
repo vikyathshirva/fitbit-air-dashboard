@@ -1,0 +1,39 @@
+# Pulse
+
+A single-screen, local heart-rate monitor for the Fitbit Air. Start with `npm start`, then open [Pulse](http://127.0.0.1:4317/) in Chrome on your Mac.
+
+1. On your phone, open **Google Health → Connections → Fitbit Air → Share heart rate → Get started**.
+2. Choose **Connect Fitbit** in Pulse, select the band and confirm pairing.
+3. When **Live** appears, the number and 60-second graph show Bluetooth readings. Press **F** to toggle full screen and **Esc** to exit.
+
+Preview runs on illustrative data until pairing. The pulse animation is generated from BPM. It does not record an electrical ECG or show beat-to-beat rhythm. If the band reports lost contact or stops sending readings for six seconds, Pulse clears the current value and waits for a signal.
+
+The graph legend controls the display ranges. Click it to edit the starting BPM of each zone. The initial settings are red below 100, blue for Zone 1 (100–119), green for Zone 2 (120–139) and amber for Zone 3 (140+). These are example colors and cutoffs, independent of Fitbit's personalized zones. The active zone appears under the digits and adds a matching strand to the red ring.
+
+The numbers on the left show the high and low for the whole session. Each marker follows the most recent matching reading. A left-facing chevron means that reading is older than the minute on screen.
+
+## Time in zones and estimated calories
+
+Each timer in the graph legend covers the entire session. It shows minutes and seconds and adds hours when needed. The last valid reading counts until the next sample, a lost-contact notification or the six-second signal timeout, whichever happens first. While Pulse waits for a signal, time and calories pause. Changing the cutoffs recalculates all four timers for the current session.
+
+Select the flame in the header to enter your weight in kilograms and resting heart rate in BPM. You can do this after you start recording. Pulse estimates calories for the entire session using your current settings. The demo uses illustrative readings and, until you enter your own values, an example weight of 70 kg and resting rate of 65 BPM. The live estimate requires your own inputs.
+
+The estimate includes resting energy. For each interval, Pulse estimates metabolic equivalents (METs) with the [heart rate index equation](https://pubmed.ncbi.nlm.nih.gov/21364476/) and uses a minimum of one MET at or below your resting rate. It then multiplies METs by weight in kg and elapsed hours, following the [Compendium of Physical Activities](https://pacompendium.com/). This is a rough exercise estimate calculated in Pulse. [Individual accuracy varies](https://pmc.ncbi.nlm.nih.gov/articles/PMC7745899/).
+
+## Session insights
+
+Open **Insights** to see your tracked duration and time-weighted average BPM. Preview shows a separate recovery example and uses 190 maximum BPM in the example profile. Pulse never infers your maximum from a session high.
+
+- **Recovery** measures the change from your heart rate at exercise finish to your heart rate [one and two minutes later](https://pubmed.ncbi.nlm.nih.gov/39325720/). Press **R** when exercise ends or select **Start recovery** in Insights. Stay connected for both minutes. You can close the panel while the countdown runs. A down arrow means your rate fell and an up arrow means it rose. Compare similar exercise and cooldown routines. [Wrist readings can lag during transitions](https://pubmed.ncbi.nlm.nih.gov/37917971/).
+- **Live effort** shows how much of your [heart rate reserve](https://pubmed.ncbi.nlm.nih.gov/39893599/) you are using. Set resting and known maximum BPM under **Insights → Heart rate profile**. The calculation is 100 × (current BPM − resting BPM) ÷ (maximum BPM − resting BPM). Pulse displays 0% below rest and flags a reading above your entered maximum.
+- **Training load** uses [Edwards training impulse](https://doi.org/10.1093/eurheartj/ehaf1018). A known maximum BPM is enough to calculate it. Pulse awards [1 through 5 points per minute](https://pmc.ncbi.nlm.nih.gov/articles/PMC12418198/) starting at 50%, 60%, 70%, 80% and 90% of maximum BPM respectively, prorated for partial minutes. Below 50% the weight is zero. Pulse caps the weight at five. These bands are independent of the three color zones. Use the same maximum to compare sessions.
+
+Recovery uses a clock that keeps running during signal gaps. Each checkpoint, including the finish, needs a reading at that moment or within the preceding two seconds. Missing checkpoints show **No data**. The app does not grade recovery or interpret it as a diagnosis.
+
+## Local data
+
+Disconnect to finish a session. Your totals stay visible until the next connection attempt. Click the legend and expand **Last session** to review or clear the latest saved summary. It contains the end time, thresholds, time in each range, average BPM and, when available, estimated kcal, training load and the latest recovery changes. A new completed session replaces it. Preview readings and recovery examples are never saved.
+
+Zone settings and the summary are stored in your browser. Weight, resting BPM and maximum BPM are saved only if you check **Remember my details in this browser**. The rolling readings and recovery curve clear on disconnect. Aggregate durations per BPM stay in memory for recalculation until you start a new connection or reload. Pulse sends no readings or settings to a server.
+
+Run `npm test` for session calculations and `npm run check` for JavaScript syntax.
