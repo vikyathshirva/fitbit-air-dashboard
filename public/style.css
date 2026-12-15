@@ -124,6 +124,32 @@ button:disabled { opacity: .7; cursor: progress; }
   background: #ffffff13;
   border-color: #ffffff50;
 }
+.source {
+  display: flex;
+  height: 44px;
+  padding: 3px;
+  border-radius: 50px;
+  background: #ffffff09;
+  border: 1px solid #ffffff26;
+}
+.source label {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 14px;
+  border-radius: 50px;
+  color: #b9b8bf;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -.02em;
+  cursor: pointer;
+  transition: background .18s, color .18s;
+}
+.source input { position: absolute; opacity: 0; width: 0; height: 0; }
+.source label:has(input:checked) { background: #ffffff1c; color: #fff; }
+.source label:has(input:focus-visible) { outline: 2px solid #ff5766; outline-offset: 2px; }
+.source[data-locked] label { cursor: default; opacity: .55; }
+.source[data-locked] label:has(input:checked) { opacity: 1; }
 .shrink, :fullscreen .expand { display: none; }
 :fullscreen .shrink { display: block; }
 
@@ -566,6 +592,14 @@ dialog p { color: #aaa7ae; font-size: 14px; line-height: 1.45; margin: 9px 0 16p
   #pair { padding: 0 15px 0 11px; gap: 6px; }
   #pair svg { width: 16px; }
   button { font-size: 13px; height: 39px; }
+  .source { height: 39px; }
+  .source label { padding: 0 9px; font-size: 12px; }
+  .source:not([hidden]) ~ #pair { padding: 0 11px 0 9px; gap: 5px; }
+  .source:not([hidden]) ~ #pair svg { width: 14px; }
+  /* With the picker, the equal 1fr columns cannot fit both the title and the actions. */
+  header:has(.source:not([hidden])) { grid-template-columns: auto 1fr auto; }
+  header:has(.source:not([hidden])) h1 { grid-column: 1; }
+  header:has(.source:not([hidden])) .actions { grid-column: 2 / 4; }
   #fullscreen { width: 39px; }
   #fullscreen svg { width: 17px; }
   .history { grid-template-columns: 72px minmax(0, 1fr); gap: 6px 7px; }

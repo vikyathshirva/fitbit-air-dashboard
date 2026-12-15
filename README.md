@@ -30,6 +30,14 @@ Open **Insights** to see your tracked duration and time-weighted average BPM. Pr
 
 Recovery uses a clock that keeps running during signal gaps. Each checkpoint, including the finish, needs a reading at that moment or within the preceding two seconds. Missing checkpoints show **No data**. The app does not grade recovery or interpret it as a diagnosis.
 
+## Apple Watch
+
+The Pulse app for iPhone adds a **Fitbit | Watch** switch beside the connect button. Choose **Watch**, then **Connect Watch**. The iPhone launches Pulse on your Apple Watch, which runs a workout session so the watch samples heart rate about once a second and streams each reading to the phone. Everything else works the same: zones, timers, calories, recovery and training load use the watch readings in place of Bluetooth.
+
+The watch app asks for Health access the first time. Pulse reads heart rate only and discards the workout session when you disconnect, so nothing is written to Apple Health. Readings travel over the private phone-to-watch link and never leave your devices. You can also start or stop streaming from the watch itself. If the watch stops sharing, the iPhone shows **Disconnected** with the reason.
+
+Only one source is active at a time. Disconnect before switching between Fitbit and Watch. The switch is hidden in a web browser, where only Bluetooth pairing is available.
+
 ## Local data
 
 Disconnect to finish a session. Your totals stay visible until the next connection attempt. Click the legend and expand **Last session** to review or clear the latest saved summary. It contains the end time, thresholds, time in each range, average BPM and, when available, estimated kcal, training load and the latest recovery changes. A new completed session replaces it. Preview readings and recovery examples are never saved.

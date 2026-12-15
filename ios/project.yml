@@ -1,0 +1,81 @@
+name: Pulse
+options:
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+settings:
+  base:
+    PHONE_BUNDLE_ID: com.vikyathshirva.pulse
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: 1
+
+targetTemplates:
+  HealthApp:
+    type: application
+    info:
+      path: Config/${target_name}-Info.plist
+      properties:
+        CFBundleDisplayName: Pulse
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSHealthShareUsageDescription: Pulse reads your heart rate during an Apple Watch workout to show it live on your iPhone.
+        NSHealthUpdateUsageDescription: Pulse uses workout access to start and manage a heart rate session on your Apple Watch.
+    entitlements:
+      path: Config/${target_name}.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+
+targets:
+  Pulse:
+    templates: [HealthApp]
+    platform: iOS
+    sources:
+      - Pulse
+      - path: ../public
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PHONE_BUNDLE_ID)
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+    info:
+      properties:
+        NSBluetoothAlwaysUsageDescription: Pulse connects to your Fitbit Air to display live heart rate while you exercise.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    dependencies:
+      - target: PulseWatch
+        embed: true
+        link: false
+    scheme:
+      testTargets: [PulseTests]
+  PulseTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [PulseTests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(PHONE_BUNDLE_ID).tests
+    dependencies:
+      - target: Pulse
+  PulseWatch:
+    templates: [HealthApp]
+    platform: watchOS
+    sources: [PulseWatch]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PHONE_BUNDLE_ID).watchkitapp
+        SKIP_INSTALL: YES
+    info:
+      properties:
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: $(PHONE_BUNDLE_ID)
+        WKBackgroundModes: [workout-processing]
+    scheme: {}

@@ -13,6 +13,9 @@ import {
 
 const monitor = document.getElementById('monitor');
 const pair = document.getElementById('pair');
+const sourcePicker = document.getElementById('source');
+const sourceKey = 'pulse:source';
+let source = 'fitbit';
 const status = document.getElementById('status');
 const fullscreen = document.getElementById('fullscreen');
 const message = document.getElementById('message');
@@ -514,16 +517,27 @@ function changeState(next) {
   }[state];
   document.title = 'Pulse · ' + status.textContent;
   const active = next === 'live' || next === 'waiting';
+  const usingWatch = source === 'watch';
   pair.disabled = next === 'pairing';
   pair.toggleAttribute('data-connected', active);
   pair.querySelector('span').textContent = active
     ? 'Disconnect'
     : next === 'pairing'
     ? 'Connecting…'
+    : compactHeader.matches && watch
+    ? 'Connect'
+    : usingWatch
+    ? 'Connect Watch'
     : 'Connect Fitbit';
   pair.title = active
     ? 'Disconnect heart rate'
+    : usingWatch
+    ? watch?.available === false
+      ? 'Install Pulse on your Apple Watch, then connect'
+      : 'Start a heart rate session on your Apple Watch'
     : 'Enable Share heart rate in Google Health, then select your Fitbit Air';
+  sourcePicker.toggleAttribute('data-locked', active || next === 'pairing');
+  for (const input of sourcePicker.querySelectorAll('input')) input.disabled = active || next === 'pairing';
   graph.setAttribute(
     'aria-label',
     (state === 'preview' ? 'Preview' : 'Session') + ' heart rate over the last 60 seconds'
@@ -575,6 +589,16 @@ function receiveHeart(event) {
   if (wide && bytes.byteLength < 3) return;
   const value = wide ? bytes.getUint16(1, true) : bytes.getUint8(1);
   const lostContact = (flags & 6) === 4;
+  acceptReading(value, lostContact);
+}
+
+function receiveWatch(event) {
+  if (session?.source !== 'watch') return;
+  const { bpm: value, contact } = event.detail ?? {};
+  acceptReading(Number.isInteger(value) ? value : 0, contact === false);
+}
+
+function acceptReading(value, lostContact) {
   if (!value || lostContact) {
     totals.pause(seconds());
     changeState('waiting');
@@ -598,9 +622,15 @@ function stopSession() {
   if (current) saveSession(now);
   recovery = previousCheck = plottedPoint = null;
   session = undefined;
-  current?.characteristic?.removeEventListener('characteristicvaluechanged', receiveHeart);
-  current?.device.removeEventListener('gattserverdisconnected', connectionLost);
-  if (current?.device.gatt?.connected) current.device.gatt.disconnect();
+  if (current?.source === 'watch') {
+    watch.removeEventListener('reading', receiveWatch);
+    watch.removeEventListener('lost', watchLost);
+    watch.stop();
+  } else {
+    current?.characteristic?.removeEventListener('characteristicvaluechanged', receiveHeart);
+    current?.device?.removeEventListener('gattserverdisconnected', connectionLost);
+    if (current?.device?.gatt?.connected) current.device.gatt.disconnect();
+  }
   resetHistory();
   changeState('disconnected');
 }
@@ -609,26 +639,41 @@ function connectionLost(event) {
   stopSession();
   notify('Connection lost. Turn on Share heart rate in Google Health to reconnect.');
 }
+function watchLost(event) {
+  if (session?.source !== 'watch') return;
+  stopSession();
+  notify(event.detail?.message || 'Your Apple Watch stopped sharing heart rate.');
+}
 
-async function togglePairing() {
-  if (state === 'pairing') return;
-  notify('');
-  if (session) {
-    stopSession();
-    return;
+// Native wrapper only: the iOS app injects window.pulseWatch before this module runs.
+const watch = window.pulseWatch ?? null;
+// With the source picker shown, narrow headers have no room for the source name on the button.
+const compactHeader = matchMedia('(max-width: 620px)');
+compactHeader.addEventListener('change', () => changeState(state));
+
+function selectSource(next) {
+  source = next === 'watch' && watch ? 'watch' : 'fitbit';
+  for (const input of sourcePicker.querySelectorAll('input')) input.checked = input.value === source;
+  try {
+    localStorage.setItem(sourceKey, source);
+  } catch {
+    // Selection lasts until reload.
   }
+  changeState(state);
+}
+
+async function connectFitbit(wasPreview) {
   if (!navigator.bluetooth?.requestDevice) {
     notify('Open Pulse in Chrome on your Mac to pair over Bluetooth.');
     return;
   }
-  const wasPreview = state === 'preview';
   totals.reset();
   changeState('pairing');
   resetHistory();
   let attempt;
   try {
     const device = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] });
-    attempt = { device };
+    attempt = { source: 'fitbit', device };
     session = attempt;
     device.addEventListener('gattserverdisconnected', connectionLost);
     const server = await device.gatt.connect();
@@ -652,6 +697,53 @@ async function togglePairing() {
     }
   }
 }
+
+async function connectWatch(wasPreview) {
+  if (!watch) {
+    notify('Apple Watch is available in the Pulse app for iPhone.');
+    return;
+  }
+  totals.reset();
+  changeState('pairing');
+  resetHistory();
+  const attempt = { source: 'watch' };
+  session = attempt;
+  watch.addEventListener('reading', receiveWatch);
+  watch.addEventListener('lost', watchLost);
+  try {
+    await watch.start();
+    if (session !== attempt) return;
+    changeState('waiting');
+  } catch (error) {
+    if (session !== attempt) return;
+    stopSession();
+    if (wasPreview) showPreview();
+    notify(error.message || 'Could not reach your Apple Watch. Open Pulse on the watch and try again.');
+  }
+}
+
+async function togglePairing() {
+  if (state === 'pairing') return;
+  notify('');
+  if (session) {
+    stopSession();
+    return;
+  }
+  const wasPreview = state === 'preview';
+  if (source === 'watch') await connectWatch(wasPreview);
+  else await connectFitbit(wasPreview);
+}
+
+sourcePicker.hidden = !watch;
+sourcePicker.addEventListener('change', (event) => {
+  if (session) {
+    selectSource(source);
+    notify('Disconnect before switching the heart rate source.');
+    return;
+  }
+  selectSource(event.target.value);
+});
+watch?.addEventListener('availability', () => changeState(state));
 
 pair.addEventListener('click', togglePairing);
 window.addEventListener('pagehide', () => {
@@ -707,4 +799,9 @@ if (validProfile(savedProfile)) profile = savedProfile;
 setStarts(loadLocal(zoneKey));
 renderLegend();
 showPreview();
+try {
+  selectSource(localStorage.getItem(sourceKey));
+} catch {
+  selectSource('fitbit');
+}
 requestAnimationFrame(animate);
