@@ -334,22 +334,33 @@ function createCanvasHalo(canvas) {
   };
 }
 
-// A smooth, stylized heartbeat assembled from short, localized pulses.
+// A smooth, stylized heartbeat assembled from short, localized pulses. The
+// shape repeats once per beat; x is the position within the beat, 0 at the R peak.
 function pulseShape(phase) {
   const x = phase - Math.floor(phase + 0.5);
   const bell = (center, width) => Math.exp(-(((x - center) / width) ** 2));
   return (
-    0.126 * bell(-0.16, 0.049) -
-    0.14 * bell(-0.037, 0.017) +
-    bell(0, 0.0145) -
-    0.37 * bell(0.034, 0.023) +
-    0.23 * bell(0.235, 0.077)
+    0.126 * bell(-0.19, 0.06) -
+    0.14 * bell(-0.04, 0.02) +
+    bell(0, 0.019) -
+    0.37 * bell(0.036, 0.026) +
+    0.23 * bell(0.25, 0.085)
   );
 }
 
+// Monitor-style sweep: a bright point draws the beat from left to right at a
+// constant speed, with an erase gap ahead of it, and wraps around.
 function createTrace(canvas, aura) {
   const ctx = canvas.getContext('2d');
-  let width, height, radius, center, gradient, beatWidth, amplitude;
+  let width, height, radius, center, gradient, amplitude, pxPerSecond;
+  let columns = new Float32Array(0);
+  let head = 0;
+  let lastPhase = null;
+  function clear() {
+    columns.fill(NaN);
+    head = 0;
+    lastPhase = null;
+  }
   return {
     resize(ratio) {
       ({ width, height } = resize(canvas, ratio));
@@ -359,36 +370,59 @@ function createTrace(canvas, aura) {
       center = height / 2;
       radius = rect.width / 3.4;
       amplitude = Math.min(height * 0.3875, width * 0.09);
-      beatWidth = Math.max(
-        65,
-        Math.min(width * (separateTrace ? 0.273 : 0.17), canvas.parentElement.clientHeight * 0.325)
-      );
+      // Roughly a bedside monitor's 25 mm/s: a resting beat spans about 100 px.
+      pxPerSecond = clamp(width / 3.6, 95, 220);
       const middle = width / 2;
       const stop = (x) => clamp(x / width, 0, 1);
       gradient = ctx.createLinearGradient(0, 0, width, 0);
       gradient.addColorStop(0, '#ff23393a');
-      gradient.addColorStop(0.11, '#ff2c40');
+      gradient.addColorStop(0.06, '#ff2c40');
       if (!separateTrace) {
         gradient.addColorStop(stop(middle - radius * 1.17), '#ff3b4d');
         gradient.addColorStop(stop(middle - radius * 0.91), '#ff314000');
         gradient.addColorStop(stop(middle + radius * 0.91), '#ff314000');
         gradient.addColorStop(stop(middle + radius * 1.17), '#ff3b4d');
       }
-      gradient.addColorStop(0.89, '#ff2c40');
+      gradient.addColorStop(0.94, '#ff2c40');
       gradient.addColorStop(1, '#ff23393a');
+      columns = new Float32Array(Math.max(2, Math.ceil(width)));
+      clear();
     },
-    draw(phase, running) {
+    draw(phase, running, elapsed) {
       ctx.clearRect(0, 0, width, height);
-      if (!running) return;
+      if (!running) {
+        clear();
+        return;
+      }
+      const length = columns.length;
+      if (lastPhase === null) lastPhase = phase;
+      const beats = phase - lastPhase;
+      const distance = Math.min(elapsed * pxPerSecond, length - 1);
+      const steps = Math.max(1, Math.ceil(distance));
+      for (let i = 1; i <= steps; i++) {
+        const fraction = i / steps;
+        const at = lastPhase + beats * fraction;
+        const column = Math.floor(head + distance * fraction) % length;
+        const baseline = 0.011 * Math.sin(18 * at) + 0.006 * Math.sin(at * 31.5);
+        columns[column] = center - amplitude * (pulseShape(at) + baseline);
+      }
+      head = (head + distance) % length;
+      lastPhase = phase;
+      const gap = Math.round(clamp(width * 0.07, 22, 60));
+      const headColumn = Math.floor(head);
+      for (let i = 1; i <= gap; i++) columns[(headColumn + i) % length] = NaN;
+
       const line = new Path2D();
-      const anchor = width / 2 + radius;
-      for (let x = 0; x <= width + 1; x += 0.75) {
-        const offset = (x - anchor) / beatWidth + phase;
-        const wave = pulseShape(offset);
-        const variation = 0.95 + 0.08 * Math.sin(1.34 * offset);
-        const baseline = 0.011 * Math.sin(18 * offset) + 0.006 * Math.sin(offset * 31.5);
-        const y = center - amplitude * (variation * wave + baseline);
-        line.lineTo(x, y);
+      let pen = false;
+      for (let x = 0; x < length; x++) {
+        const y = columns[x];
+        if (Number.isNaN(y)) {
+          pen = false;
+          continue;
+        }
+        if (pen) line.lineTo(x, y);
+        else line.moveTo(x, y);
+        pen = true;
       }
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -402,6 +436,21 @@ function createTrace(canvas, aura) {
         ctx.globalAlpha = opacity;
         ctx.stroke(line);
       }
+      // The drawing point: a hot white dot with a red halo.
+      const headY = columns[headColumn];
+      if (!Number.isNaN(headY)) {
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = '#ff3b4d';
+        ctx.beginPath();
+        ctx.arc(headColumn, headY, 7, 0, tau);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(headColumn, headY, 2.6, 0, tau);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     },
   };
 }
@@ -430,8 +479,13 @@ function createHistory(canvas, zones, records) {
     const plotWidth = right - left;
     const xAt = (seconds) => right - ((now - seconds) * plotWidth) / secondsShown;
     const visible = samples.filter((sample) => sample.time >= now - secondsShown);
-    const low = records.low?.bpm ?? 60;
-    const high = records.high?.bpm ?? 90;
+    // Fit every reading on screen plus the session markers, which may sit off
+    // the window. Before a session starts the markers are empty.
+    const rates = visible.map((sample) => sample.bpm);
+    if (records.low) rates.push(records.low.bpm);
+    if (records.high) rates.push(records.high.bpm);
+    const low = rates.length ? Math.min(...rates) : 60;
+    const high = rates.length ? Math.max(...rates) : 90;
     const mid = Math.round((high + low) / 10) * 5;
     const halfRange = Math.max(mid - low, high - mid);
     const step = Math.max(10, Math.ceil((halfRange + 1) / 5) * 5);
@@ -523,7 +577,7 @@ function createHistory(canvas, zones, records) {
       ctx.moveTo(left, y);
       ctx.lineTo(right, y);
       ctx.stroke();
-      if (records.high && (height > 90 || index !== 1)) ctx.fillText(bpm, 0, y);
+      if (rates.length && (height > 90 || index !== 1)) ctx.fillText(bpm, 0, y);
     }
     ctx.setLineDash([]);
     const ticks = width > 640 ? 6 : width < 310 ? 2 : 4;
@@ -534,7 +588,7 @@ function createHistory(canvas, zones, records) {
       ctx.fillText(seconds === 0 ? 'Now' : '−' + seconds + 's', x, height - 6);
     }
     ctx.globalCompositeOperation = 'source-over';
-    if (!records.high) return;
+    if (!rates.length) return;
 
     const latest = visible.at(-1);
     if (active && latest && now - latest.time <= maxGap) {
@@ -586,8 +640,8 @@ function createHistory(canvas, zones, records) {
       }
       ctx.restore();
     }
-    mark(records.high, -1);
-    if (high !== low) mark(records.low, 1);
+    if (records.high) mark(records.high, -1);
+    if (records.low && high !== low) mark(records.low, 1);
     if (!visible.length || cursor === null || cursor < left || cursor > right + 10) return;
     const closest = visible.reduce((a, b) =>
       Math.abs(xAt(a.time) - cursor) < Math.abs(xAt(b.time) - cursor) ? a : b
@@ -651,7 +705,7 @@ export function createMonitor(zones, records) {
       if (rate && !reduced.matches) phase = (phase + (elapsed * rate) / 60) % 10000;
       const beat = rate ? Math.exp(-((((phase % 1) - 0.1) / 0.105) ** 2)) : 0;
       halo.draw(clock, beat, zone);
-      trace.draw(phase, active);
+      trace.draw(phase, active, reduced.matches ? 0 : elapsed);
       heart.style.transform = 'scale(' + (1 + 0.18 * beat) + ')';
       lastDraw = now;
     }

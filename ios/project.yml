@@ -22,6 +22,9 @@ targetTemplates:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSHealthShareUsageDescription: Pulse reads your heart rate during an Apple Watch workout to show it live on your iPhone.
         NSHealthUpdateUsageDescription: Pulse uses workout access to start and manage a heart rate session on your Apple Watch.
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     entitlements:
       path: Config/${target_name}.entitlements
       properties:
@@ -33,6 +36,7 @@ targets:
     platform: iOS
     sources:
       - Pulse
+      - Shared
       - path: ../public
         type: folder
         buildPhase: resources
@@ -44,6 +48,9 @@ targets:
     info:
       properties:
         NSBluetoothAlwaysUsageDescription: Pulse connects to your Fitbit Air to display live heart rate while you exercise.
+        NSSupportsLiveActivities: true
+        ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes: [bluetooth-central]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -53,6 +60,8 @@ targets:
       - target: PulseWatch
         embed: true
         link: false
+      - target: PulseWidgets
+        embed: true
     scheme:
       testTargets: [PulseTests]
   PulseTests:
@@ -76,6 +85,25 @@ targets:
     info:
       properties:
         WKApplication: true
+        ITSAppUsesNonExemptEncryption: false
         WKCompanionAppBundleIdentifier: $(PHONE_BUNDLE_ID)
         WKBackgroundModes: [workout-processing]
     scheme: {}
+  PulseWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [PulseWidgets, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PHONE_BUNDLE_ID).widgets
+        SKIP_INSTALL: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Pulse
+    info:
+      path: Config/PulseWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: Pulse
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

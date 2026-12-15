@@ -1,0 +1,116 @@
+import ActivityKit
+import SwiftUI
+import WidgetKit
+
+/// Lock Screen, StandBy and Dynamic Island presentation of a live session.
+struct PulseLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: PulseActivityAttributes.self) { context in
+            LockScreenView(state: context.state)
+                .activityBackgroundTint(Color(hex: context.state.zoneColor).opacity(0.22))
+                .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "heart.fill").foregroundStyle(Color(hex: context.state.zoneColor))
+                        Text(context.state.bpm.map(String.init) ?? "--")
+                            .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
+                        Text("bpm").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    VStack(alignment: .trailing) {
+                        Text(context.state.zoneName.isEmpty ? context.state.state : context.state.zoneName)
+                            .font(.caption.weight(.semibold))
+                        if context.state.recording {
+                            Text(PulseFormat.duration(context.state.tracked)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    if context.state.recording { ZoneRow(zones: context.state.zones, paused: context.state.paused) }
+                }
+            } compactLeading: {
+                Image(systemName: "heart.fill").foregroundStyle(Color(hex: context.state.zoneColor))
+            } compactTrailing: {
+                Text(context.state.bpm.map(String.init) ?? "--").monospacedDigit().fontWeight(.semibold)
+            } minimal: {
+                Image(systemName: "heart.fill").foregroundStyle(Color(hex: context.state.zoneColor))
+            }
+        }
+    }
+}
+
+private struct LockScreenView: View {
+    let state: PulseActivityAttributes.ContentState
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: state.zoneColor).opacity(0.55), Color(hex: state.zoneColor).opacity(0.12)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Image(systemName: "waveform.path.ecg").foregroundStyle(.white.opacity(0.9))
+                    Text("Pulse").font(.headline)
+                    Spacer()
+                    Text(status).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(state.bpm.map(String.init) ?? "--")
+                        .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text("bpm").font(.subheadline).foregroundStyle(.white.opacity(0.8))
+                    if !state.zoneName.isEmpty {
+                        Text("· " + state.zoneName.uppercased()).font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.9))
+                    }
+                    Spacer()
+                    if state.recording {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(PulseFormat.duration(state.tracked)).font(.title3.weight(.semibold).monospacedDigit())
+                            if let kcal = state.kcal { Text("\(Int(kcal.rounded())) kcal").font(.caption).foregroundStyle(.white.opacity(0.8)) }
+                        }
+                    }
+                }
+                if state.recording { ZoneRow(zones: state.zones, paused: state.paused) }
+            }
+            .padding(14)
+        }
+        .foregroundStyle(.white)
+    }
+
+    private var status: String {
+        if state.recording { return state.paused ? "Paused" : "Recording" }
+        return state.state
+    }
+}
+
+/// Time in each zone, each chip on its own color. Only shown once a session has begun.
+private struct ZoneRow: View {
+    let zones: [ZoneSlice]
+    let paused: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(zones) { zone in
+                VStack(spacing: 2) {
+                    Text(zone.name).font(.system(size: 10, weight: .semibold))
+                    Text(PulseFormat.duration(zone.seconds)).font(.system(size: 12, weight: .semibold).monospacedDigit())
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 5)
+                .background(Color(hex: zone.color).opacity(zone.seconds > 0 ? 0.42 : 0.16), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+        .opacity(paused ? 0.6 : 1)
+    }
+}
+
+extension Color {
+    init(hex: String) {
+        var value: UInt64 = 0
+        Scanner(string: hex.replacingOccurrences(of: "#", with: "")).scanHexInt64(&value)
+        self.init(red: Double((value >> 16) & 0xff) / 255, green: Double((value >> 8) & 0xff) / 255,
+                  blue: Double(value & 0xff) / 255)
+    }
+}

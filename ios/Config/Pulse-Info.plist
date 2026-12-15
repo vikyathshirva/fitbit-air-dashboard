@@ -20,12 +20,20 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Pulse connects to your Fitbit Air to display live heart rate while you exercise.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Pulse reads your heart rate during an Apple Watch workout to show it live on your iPhone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Pulse uses workout access to start and manage a heart rate session on your Apple Watch.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

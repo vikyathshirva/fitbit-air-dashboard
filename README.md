@@ -22,7 +22,7 @@ The estimate includes resting energy. For each interval, Pulse estimates metabol
 
 ## Session insights
 
-Open **Insights** to see your tracked duration and time-weighted average BPM. Preview shows a separate recovery example and uses 190 maximum BPM in the example profile. Pulse never infers your maximum from a session high.
+Open **Insights** to see your tracked duration and time-weighted average BPM. In the iPhone app, Insights opens as a native sheet with the same metrics, the session control and your history. Preview shows a separate recovery example and uses 190 maximum BPM in the example profile. Pulse never infers your maximum from a session high.
 
 - **Recovery** measures the change from your heart rate at exercise finish to your heart rate [one and two minutes later](https://pubmed.ncbi.nlm.nih.gov/39325720/). Press **R** when exercise ends or select **Start recovery** in Insights. Stay connected for both minutes. You can close the panel while the countdown runs. A down arrow means your rate fell and an up arrow means it rose. Compare similar exercise and cooldown routines. [Wrist readings can lag during transitions](https://pubmed.ncbi.nlm.nih.gov/37917971/).
 - **Live effort** shows how much of your [heart rate reserve](https://pubmed.ncbi.nlm.nih.gov/39893599/) you are using. Set resting and known maximum BPM under **Insights → Heart rate profile**. The calculation is 100 × (current BPM − resting BPM) ÷ (maximum BPM − resting BPM). Pulse displays 0% below rest and flags a reading above your entered maximum.
@@ -38,10 +38,18 @@ The watch app asks for Health access the first time. Pulse reads heart rate only
 
 Only one source is active at a time. Disconnect before switching between Fitbit and Watch. The switch is hidden in a web browser, where only Bluetooth pairing is available.
 
+## Sessions and history
+
+Connecting shows live heart rate only. Select **Start session** under the digits to begin recording. From then on the zone timers, estimated calories, average, training load and the session high and low accumulate. Select **Pause** to stop the clocks without ending, and **Resume** to continue. Select **End session** to finish, or disconnect, which ends the session for you. The totals stay on screen until the next session starts.
+
+In the iPhone app the screen stays awake while a session records, and a Live Activity on the Lock Screen, in StandBy and in the Dynamic Island shows the current BPM on the active zone's color. Time in each zone appears there only once a session has begun. The activity ends when you disconnect.
+
+Each completed session is saved in this browser. Click the legend and expand **Session history** to review them, newest first. Each entry lists the end time, time in each range with the thresholds that applied, high and low, estimated kcal, training load, recovery changes and the source. Pulse keeps the latest 50 sessions. **Clear history** removes them all. Preview readings and recovery examples are never saved.
+
 ## Local data
 
-Disconnect to finish a session. Your totals stay visible until the next connection attempt. Click the legend and expand **Last session** to review or clear the latest saved summary. It contains the end time, thresholds, time in each range, average BPM and, when available, estimated kcal, training load and the latest recovery changes. A new completed session replaces it. Preview readings and recovery examples are never saved.
+Zone settings and the session history are stored in your browser. Weight, resting BPM and maximum BPM are saved only if you check **Remember my details in this browser**. The rolling readings and recovery curve clear on disconnect. Aggregate durations per BPM stay in memory for recalculation until you start a new session or reload. Pulse sends no readings or settings to a server.
 
-Zone settings and the summary are stored in your browser. Weight, resting BPM and maximum BPM are saved only if you check **Remember my details in this browser**. The rolling readings and recovery curve clear on disconnect. Aggregate durations per BPM stay in memory for recalculation until you start a new connection or reload. Pulse sends no readings or settings to a server.
+The privacy policy for the apps is served at `/privacy`.
 
 Run `npm test` for session calculations and `npm run check` for JavaScript syntax.

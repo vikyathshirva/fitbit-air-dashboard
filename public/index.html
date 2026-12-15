@@ -70,6 +70,13 @@
         </svg>
         <output id="bpm" aria-live="off"></output>
         <div class="unit"><span aria-hidden="true">BPM</span><span id="active-zone"></span></div>
+        <p class="prompt" id="prompt">Connect to get started</p>
+        <div class="session-controls">
+          <button type="button" id="pause" hidden><span>Pause</span></button>
+          <button type="button" id="record" hidden>
+            <i aria-hidden="true"></i><span>Start session</span>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -109,10 +116,10 @@
           <button type="submit" id="save">Save zones</button>
         </div>
       </form>
-      <details id="last-session" hidden>
-        <summary>Last session <span id="last-date"></span></summary>
-        <dl id="last-totals"></dl>
-        <button type="button" id="clear-summary">Clear saved summary</button>
+      <details id="session-history" hidden>
+        <summary>Session history <span id="history-count"></span></summary>
+        <ol id="history-list"></ol>
+        <button type="button" id="clear-history">Clear history</button>
       </details>
     </dialog>
     <dialog id="insights-panel" aria-labelledby="insights-title">

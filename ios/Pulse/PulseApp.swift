@@ -14,11 +14,27 @@ struct PulseApp: App {
 struct MonitorView: View {
     @StateObject private var bluetooth = HeartRateBridge()
     @StateObject private var watch = WatchBridge()
+    @StateObject private var insights = InsightsBridge()
+    @StateObject private var settings = SettingsBridge()
+    @StateObject private var live = LiveBridge()
 
     var body: some View {
-        WebMonitor(bridge: bluetooth, watch: watch)
+        WebMonitor(bridge: bluetooth, watch: watch, insights: insights, settings: settings, live: live)
             .ignoresSafeArea()
-            .statusBarHidden()
+            .sheet(isPresented: $insights.isPresented, onDismiss: {
+                if insights.pendingProfile {
+                    insights.pendingProfile = false
+                    insights.send("profile")
+                }
+            }) {
+                InsightsView(bridge: insights)
+            }
+            .sheet(item: $settings.profile) { draft in
+                ProfileView(bridge: settings, draft: draft)
+            }
+            .sheet(item: $settings.zones) { draft in
+                ZonesView(bridge: settings, draft: draft)
+            }
             .sheet(isPresented: Binding(
                 get: { bluetooth.isScanning },
                 set: { if !$0 { bluetooth.cancelScan() } }
@@ -53,13 +69,16 @@ struct MonitorView: View {
 struct WebMonitor: UIViewRepresentable {
     let bridge: HeartRateBridge
     let watch: WatchBridge
+    let insights: InsightsBridge
+    let settings: SettingsBridge
+    let live: LiveBridge
 
     func makeCoordinator() -> Dashboard {
         Dashboard()
     }
 
     func makeUIView(context: Context) -> WKWebView {
-        let config = context.coordinator.configuration(bluetooth: bridge, watch: watch)
+        let config = context.coordinator.configuration(bluetooth: bridge, watch: watch, insights: insights, settings: settings, live: live)
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.scrollView.isScrollEnabled = false
@@ -67,6 +86,8 @@ struct WebMonitor: UIViewRepresentable {
         web.backgroundColor = .black
         bridge.webView = web
         watch.webView = web
+        insights.webView = web
+        settings.webView = web
         web.load(URLRequest(url: Dashboard.index))
         return web
     }
@@ -86,13 +107,21 @@ final class Dashboard: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
         "/pulse.svg": "image/svg+xml",
     ]
 
-    func configuration(bluetooth: WKScriptMessageHandlerWithReply, watch: WKScriptMessageHandler) -> WKWebViewConfiguration {
+    func configuration(bluetooth: WKScriptMessageHandlerWithReply, watch: WKScriptMessageHandler,
+                       insights: WKScriptMessageHandler, settings: WKScriptMessageHandler,
+                       live: WKScriptMessageHandler) -> WKWebViewConfiguration {
         let config = WKWebViewConfiguration()
         let content = config.userContentController
         content.addScriptMessageHandler(bluetooth, contentWorld: .page, name: "pulseBluetooth")
         content.addUserScript(HeartRateBridge.userScript)
         content.add(watch, name: "pulseWatch")
         content.addUserScript(WatchBridge.userScript)
+        content.add(insights, name: "pulseInsights")
+        content.addUserScript(InsightsBridge.userScript)
+        content.add(settings, name: "pulseSettings")
+        content.addUserScript(SettingsBridge.userScript)
+        content.add(live, name: "pulseLive")
+        content.addUserScript(LiveBridge.userScript)
         config.setURLSchemeHandler(self, forURLScheme: "pulse")
         return config
     }
