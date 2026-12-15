@@ -1,0 +1,58 @@
+name: Build IPA
+
+# Builds an unsigned iPhone IPA for sideloading (AltStore, Sideloadly) and
+# attaches it to a GitHub Release. Trigger by pushing a tag such as v1.0.0.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: cd ios && xcodegen generate
+
+      - name: Archive without signing
+        run: |
+          cd ios
+          xcodebuild -project Pulse.xcodeproj -scheme Pulse -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Pulse.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" | xcbeautify || true
+          test -d build/Pulse.xcarchive/Products/Applications/Pulse.app
+
+      - name: Package IPA
+        run: |
+          cd ios/build
+          APP=Pulse.xcarchive/Products/Applications/Pulse.app
+          # Sideloading tools cannot install watchOS apps; keep the iPhone app and its widget extension.
+          rm -rf "$APP/Watch"
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qr Pulse.ipa Payload
+          ls -la Pulse.ipa
+          shasum -a 256 Pulse.ipa > Pulse.ipa.sha256
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            ios/build/Pulse.ipa
+            ios/build/Pulse.ipa.sha256
+          generate_release_notes: true
+
+      - name: Keep the IPA as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pulse-ipa
+          path: ios/build/Pulse.ipa

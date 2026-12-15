@@ -5,6 +5,8 @@ const assets = new Map([
   ['/', ['index.html', 'text/html']],
   ['/privacy', ['privacy.html', 'text/html']],
   ['/privacy.html', ['privacy.html', 'text/html']],
+  ['/altstore.json', ['altstore.json', 'application/json']],
+  ['/app-icon.png', ['app-icon.png', 'image/png']],
   ['/pulse.svg', ['pulse.svg', 'image/svg+xml']],
   ['/style.css', ['style.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],

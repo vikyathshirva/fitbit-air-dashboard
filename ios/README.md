@@ -24,3 +24,11 @@ Publishing needs an Apple Developer Program membership signed in to Xcode; a Per
 3. In App Store Connect, set the privacy policy URL to the `/privacy` page of the deployed web dashboard, answer the App Privacy questions as "Data not collected", and add review notes explaining that a Bluetooth heart rate sensor or a paired Apple Watch is required for live readings.
 
 Each target ships a `PrivacyInfo.xcprivacy` declaring no tracking, no collected data and no required-reason APIs, and `ITSAppUsesNonExemptEncryption` is set to false so uploads skip the export compliance prompt.
+
+## Install without the App Store
+
+iOS only runs apps signed by Apple's developer tools, so there is no plain download link. Two routes work:
+
+**TestFlight** (needs the Apple Developer Program): upload with `ios/release.sh`, then share the public TestFlight link from App Store Connect. Up to 10,000 testers, builds last 90 days, the watch app is included. This is the easiest path for friends.
+
+**GitHub Releases plus sideloading** (free for you, more work for them): pushing a tag such as `v1.0.0` runs `.github/workflows/ipa.yml`, which builds an unsigned iPhone IPA and attaches it to a GitHub Release. People install it with [AltStore](https://altstore.io) or Sideloadly, which re-sign the app with their own Apple ID. Limits of a free Apple ID: the app must be refreshed every 7 days, at most three sideloaded apps, and the watch app cannot be installed this way. `public/altstore.json` is an AltStore source; after you deploy the web dashboard, users add `https://<your-domain>/altstore.json` in AltStore and receive updates. Bump the `version` entry there with each tag.

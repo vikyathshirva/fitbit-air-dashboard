@@ -1,0 +1,35 @@
+{
+  "name": "Pulse",
+  "identifier": "com.vikyathshirva.pulse.source",
+  "subtitle": "Live heart rate for Fitbit Air and Apple Watch",
+  "website": "https://github.com/vikyathshirva/fitbit-air-dashboard",
+  "apps": [
+    {
+      "name": "Pulse",
+      "bundleIdentifier": "com.vikyathshirva.pulse",
+      "developerName": "Vikyath Shirva",
+      "subtitle": "Live heart rate for Fitbit Air and Apple Watch",
+      "localizedDescription": "A single-screen heart rate monitor. Connect a Fitbit Air over Bluetooth or an Apple Watch, start a session to record time in zone, calories, training load and recovery, and watch it on the Lock Screen. Nothing leaves your phone.",
+      "iconURL": "https://raw.githubusercontent.com/vikyathshirva/fitbit-air-dashboard/main/public/app-icon.png",
+      "tintColor": "#ff2f45",
+      "category": "health",
+      "versions": [
+        {
+          "version": "1.0",
+          "date": "2026-12-15",
+          "localizedDescription": "First release.",
+          "downloadURL": "https://github.com/vikyathshirva/fitbit-air-dashboard/releases/latest/download/Pulse.ipa",
+          "size": 3000000,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": ["com.apple.developer.healthkit"],
+        "privacy": {
+          "NSBluetoothAlwaysUsageDescription": "Pulse connects to your Fitbit Air to display live heart rate while you exercise.",
+          "NSHealthShareUsageDescription": "Pulse reads your heart rate during an Apple Watch workout to show it live on your iPhone."
+        }
+      }
+    }
+  ]
+}
