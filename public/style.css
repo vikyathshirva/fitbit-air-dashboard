@@ -254,6 +254,35 @@ button:disabled { opacity: .7; cursor: progress; }
 }
 [data-state="idle"] .prompt { display: block; }
 .session-controls { display: flex; gap: 8px; align-items: center; }
+#sets {
+  pointer-events: auto;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  gap: 6px;
+  font-size: 13px;
+  background: #ffffff0d;
+  color: #d9d6dc;
+  border: 1px solid #ffffff2e;
+}
+#sets:hover { background: #ffffff16; border-color: #ffffff50; }
+.set-controls { display: flex; gap: 8px; align-items: center; }
+#sets-mode {
+  pointer-events: auto;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  gap: 6px;
+  font-size: 13px;
+  background: #ffffff0d;
+  color: #d9d6dc;
+  border: 1px solid #ffffff2e;
+}
+#sets-mode:hover { background: #ffffff16; border-color: #ffffff50; }
+#sets-mode[aria-pressed="true"] { background: #ffb73e; color: #1a1206; border-color: #ffb73e; }
+#sets-mode[aria-pressed="true"]:hover { background: #ffc766; }
+#sets { background: #ffb73e1f; color: #ffd18a; border-color: #ffb73e66; }
+#sets:hover { background: #ffb73e33; border-color: #ffb73e; }
+#sets[data-active] { background: #ff3547; color: #fff; border-color: #ff3547; }
+#sets[data-active]:hover { background: #ff1a33; }
 #pause {
   pointer-events: auto;
   height: 34px;
@@ -277,6 +306,43 @@ button:disabled { opacity: .7; cursor: progress; }
 #record:hover { background: #dedee1; }
 #record i { width: 8px; height: 8px; border-radius: 50%; background: #ff3a4c; }
 #record, #pause { white-space: nowrap; flex: none; }
+/* The set control and rest line sit below the ring and above the pulse trace. */
+#set-row {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  /* Wide layouts: just under the session buttons, inside the ring. */
+  top: calc(var(--center) + 0.74 * var(--radius));
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+#rest {
+  pointer-events: none;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  --progress: 0;
+  --ring: #ffb73e;
+}
+.rest-ring { position: absolute; inset: 0; width: 18px; height: 18px; transform: rotate(-90deg); }
+.rest-ring circle { fill: none; stroke-width: 4; }
+.rest-ring .track { stroke: #ffffff1c; }
+.rest-ring .fill {
+  stroke: var(--ring);
+  stroke-linecap: round;
+  stroke-dasharray: 97.4;
+  stroke-dashoffset: calc(97.4 * (1 - var(--progress)));
+  transition: stroke-dashoffset .3s, stroke .2s;
+}
+#rest-label { display: none; }
+#rest[data-state="working"] { --ring: #ff3547; }
+#rest[data-state="working"] .rest-ring .fill { animation: ringpulse 1.2s ease-in-out infinite; }
+#rest[data-state="ready"] { --ring: #45e7a4; }
+#rest[data-state="ready"] .rest-ring .track { stroke: #45e7a4; }
+@keyframes ringpulse { 50% { opacity: .45; } }
 #record[data-recording] {
   background: #ff2f45;
   color: #fff;
@@ -481,6 +547,8 @@ dialog p { color: #aaa7ae; font-size: 14px; line-height: 1.45; margin: 9px 0 16p
   margin: 18px 0 10px;
 }
 #history-list dd { margin: 0; text-align: right; font-weight: 550; color: #f6f5f8; }
+.report-link { color: #ff8a94; font-weight: 550; text-decoration: none; }
+.report-link:hover { text-decoration: underline; }
 #clear-profile, #clear-history {
   border: 0;
   background: none;
@@ -533,6 +601,23 @@ dialog p { color: #aaa7ae; font-size: 14px; line-height: 1.45; margin: 9px 0 16p
 }
 .metrics dd small { font-size: 13px; font-weight: 450; letter-spacing: 0; color: #aaa8b1; }
 #insights-note { margin: 15px 0 0; font-size: 12px; }
+.analysis { margin: 16px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+.analysis div { display: flex; flex-direction: column; gap: 2px; }
+.analysis dt { font-size: 11px; color: #b8b6bc; }
+.analysis dd { margin: 0; font-size: 13px; font-weight: 550; color: #f6f5f8; }
+.analysis .highlights { font-size: 11px; font-weight: 400; color: #bebbc4; }
+.analysis .highlights:empty { display: none; }
+.training { margin-top: 18px; padding-top: 14px; border-top: 1px solid #ffffff19; }
+.training h3 { font-size: 15px; font-weight: 550; margin: 0; letter-spacing: -.02em; }
+#balance { font-size: 13px; font-weight: 550; color: #ffb73e; }
+.training-detail { margin: 8px 0 0; font-size: 12px; color: #bebbc4; }
+.mix { display: grid; gap: 6px; margin-top: 10px; }
+.mix div { display: grid; grid-template-columns: 70px 1fr 42px; align-items: center; gap: 10px; font-size: 12px; }
+.mix i { display: block; height: 6px; border-radius: 4px; background: #ffffff14; overflow: hidden; }
+.mix b { display: block; height: 100%; width: 0; border-radius: 4px; background: #41c6ff; transition: width .3s; }
+.mix div:nth-child(2) b { background: #45e7a4; }
+.mix div:nth-child(3) b { background: #ffb73e; }
+.mix small { text-align: right; font-variant-numeric: tabular-nums; }
 .recovery {
   margin: 20px 0 6px;
   padding: 18px;
@@ -597,6 +682,10 @@ dialog p { color: #aaa7ae; font-size: 14px; line-height: 1.45; margin: 9px 0 16p
   }
   .scope { --center: 65%; }
   #trace { top: 65%; height: 14%; }
+  /* Tall layouts: below the ring and above the pulse trace. */
+  #set-row { top: calc(var(--center) + 1.1 * var(--radius)); }
+  #sets-mode, #sets { height: 30px; font-size: 12px; }
+  #rest, .rest-ring { width: 16px; height: 16px; }
   .history { height: 24%; bottom: max(3.5dvh, env(safe-area-inset-bottom)); }
 }
 @media (max-width: 850px) {

@@ -336,16 +336,79 @@ function createCanvasHalo(canvas) {
 
 // A smooth, stylized heartbeat assembled from short, localized pulses. The
 // shape repeats once per beat; x is the position within the beat, 0 at the R peak.
-function pulseShape(phase) {
+function pulseShape(phase, wide = false) {
   const x = phase - Math.floor(phase + 0.5);
   const bell = (center, width) => Math.exp(-(((x - center) / width) ** 2));
+  const k = wide ? 1.3 : 1;
   return (
-    0.126 * bell(-0.19, 0.06) -
-    0.14 * bell(-0.04, 0.02) +
-    bell(0, 0.019) -
-    0.37 * bell(0.036, 0.026) +
-    0.23 * bell(0.25, 0.085)
+    0.126 * bell(wide ? -0.19 : -0.16, 0.049 * k) -
+    0.14 * bell(wide ? -0.04 : -0.037, 0.017 * k) +
+    bell(0, 0.0145 * k) -
+    0.37 * bell(wide ? 0.036 : 0.034, 0.023 * k) +
+    0.23 * bell(wide ? 0.25 : 0.235, 0.077 * k)
   );
+}
+
+// Scrolling trace for the browser: the stylized beat glides past, with its
+// cadence driven by the displayed BPM.
+function createScrollingTrace(canvas, aura) {
+  const ctx = canvas.getContext('2d');
+  let width, height, radius, center, gradient, beatWidth, amplitude;
+  return {
+    resize(ratio) {
+      ({ width, height } = resize(canvas, ratio));
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const rect = aura.getBoundingClientRect();
+      const separateTrace = matchMedia('(max-aspect-ratio: 9/10)').matches;
+      center = height / 2;
+      radius = rect.width / 3.4;
+      amplitude = Math.min(height * 0.3875, width * 0.09);
+      beatWidth = Math.max(
+        65,
+        Math.min(width * (separateTrace ? 0.273 : 0.17), canvas.parentElement.clientHeight * 0.325)
+      );
+      const middle = width / 2;
+      const stop = (x) => clamp(x / width, 0, 1);
+      gradient = ctx.createLinearGradient(0, 0, width, 0);
+      gradient.addColorStop(0, '#ff23393a');
+      gradient.addColorStop(0.11, '#ff2c40');
+      if (!separateTrace) {
+        gradient.addColorStop(stop(middle - radius * 1.17), '#ff3b4d');
+        gradient.addColorStop(stop(middle - radius * 0.91), '#ff314000');
+        gradient.addColorStop(stop(middle + radius * 0.91), '#ff314000');
+        gradient.addColorStop(stop(middle + radius * 1.17), '#ff3b4d');
+      }
+      gradient.addColorStop(0.89, '#ff2c40');
+      gradient.addColorStop(1, '#ff23393a');
+    },
+    draw(phase, running) {
+      ctx.clearRect(0, 0, width, height);
+      if (!running) return;
+      const line = new Path2D();
+      const anchor = width / 2 + radius;
+      for (let x = 0; x <= width + 1; x += 0.75) {
+        const offset = (x - anchor) / beatWidth + phase;
+        const wave = pulseShape(offset);
+        const variation = 0.95 + 0.08 * Math.sin(1.34 * offset);
+        const baseline = 0.011 * Math.sin(18 * offset) + 0.006 * Math.sin(offset * 31.5);
+        const y = center - amplitude * (variation * wave + baseline);
+        line.lineTo(x, y);
+      }
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = gradient;
+      for (const [weight, opacity] of [
+        [13, 0.035],
+        [6, 0.09],
+        [1.8, 1],
+      ]) {
+        ctx.lineWidth = weight;
+        ctx.globalAlpha = opacity;
+        ctx.stroke(line);
+      }
+      ctx.globalAlpha = 1;
+    },
+  };
 }
 
 // Monitor-style sweep: a bright point draws the beat from left to right at a
@@ -404,7 +467,7 @@ function createTrace(canvas, aura) {
         const at = lastPhase + beats * fraction;
         const column = Math.floor(head + distance * fraction) % length;
         const baseline = 0.011 * Math.sin(18 * at) + 0.006 * Math.sin(at * 31.5);
-        columns[column] = center - amplitude * (pulseShape(at) + baseline);
+        columns[column] = center - amplitude * (pulseShape(at, true) + baseline);
       }
       head = (head + distance) % length;
       lastPhase = phase;
@@ -469,7 +532,7 @@ function createHistory(canvas, zones, records) {
     if (event.pointerType === 'touch') cursor = null;
   });
 
-  function draw(samples, now, active) {
+  function draw(samples, now, active, peaks = []) {
     const compact = height < 94;
     const bottom = height - (compact ? 22 : 36);
     const top = compact ? 7 : 20;
@@ -588,6 +651,18 @@ function createHistory(canvas, zones, records) {
       ctx.fillText(seconds === 0 ? 'Now' : '−' + seconds + 's', x, height - 6);
     }
     ctx.globalCompositeOperation = 'source-over';
+    // Detected efforts: a small marker on the top edge at each set start.
+    ctx.fillStyle = '#ffffffb3';
+    for (const peak of peaks) {
+      const x = xAt(peak.time);
+      if (x < left || x > right) continue;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, top - 2);
+      ctx.lineTo(x + 4, top - 2);
+      ctx.lineTo(x, top + 4);
+      ctx.closePath();
+      ctx.fill();
+    }
     if (!rates.length) return;
 
     const latest = visible.at(-1);
@@ -671,10 +746,14 @@ function createHistory(canvas, zones, records) {
   };
 }
 
-export function createMonitor(zones, records) {
+export function createMonitor(zones, records, options = {}) {
   const particles = document.getElementById('particles');
   const halo = createHalo(particles, zones);
-  const trace = createTrace(document.getElementById('trace'), particles.parentElement);
+  // The app shows a monitor sweep; the browser keeps the scrolling trace.
+  const trace = (options.sweep ? createTrace : createScrollingTrace)(
+    document.getElementById('trace'),
+    particles.parentElement
+  );
   const history = createHistory(document.getElementById('history'), zones, records);
   const heart = document.querySelector('.heart');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -695,7 +774,7 @@ export function createMonitor(zones, records) {
   layout();
   new ResizeObserver(layout).observe(document.getElementById('monitor'));
   reduced.addEventListener('change', layout);
-  return (now, rate, samples) => {
+  return (now, rate, samples, peaks) => {
     const elapsed = lastDraw === undefined ? 0 : Math.min(0.1, now - lastDraw);
     const active = Boolean(rate);
     const zone = zoneFor(rate, zones);
@@ -710,7 +789,7 @@ export function createMonitor(zones, records) {
       lastDraw = now;
     }
     if (now - chartTime > (reduced.matches ? 0.5 : 0.05) || !chartTime || changed) {
-      history.draw(samples, now, active);
+      history.draw(samples, now, active, peaks);
       chartTime = now;
     }
     wasActive = active;

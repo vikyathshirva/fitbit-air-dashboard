@@ -26,8 +26,12 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
     )
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let body = message.body as? [String: Any], body["type"] as? String == "live",
-              let snapshot = decode(body) else { return }
+        guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
+        if type == "haptic" {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            return
+        }
+        guard type == "live", let snapshot = decode(body) else { return }
         UIApplication.shared.isIdleTimerDisabled = snapshot.recording
         Task { await mirror(snapshot, source: body["source"] as? String ?? "fitbit") }
     }
@@ -43,6 +47,7 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         var paused: Bool
         var tracked: Double
         var kcal: Double?
+        var rest: PulseActivityAttributes.RestInfo?
     }
 
     private func decode(_ body: [String: Any]) -> Snapshot? {
@@ -56,7 +61,7 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         let content = PulseActivityAttributes.ContentState(
             bpm: snapshot.bpm, state: snapshot.state, zoneName: snapshot.zoneName, zoneColor: snapshot.zoneColor,
             zones: snapshot.zones, recording: snapshot.recording, paused: snapshot.paused,
-            tracked: snapshot.tracked, kcal: snapshot.kcal, updated: Date())
+            tracked: snapshot.tracked, kcal: snapshot.kcal, rest: snapshot.rest, updated: Date())
         guard snapshot.connected else {
             await endActivity(with: content)
             return

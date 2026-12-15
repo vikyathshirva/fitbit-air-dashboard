@@ -78,6 +78,25 @@
           </button>
         </div>
       </div>
+      <div id="set-row">
+        <div class="set-controls">
+          <button type="button" id="sets-mode" hidden aria-pressed="false" title="Sets mode: detect sets and time the rest between them">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 12h3M19 12h3M5 8v8M19 8v8M8 6v12M16 6v12M8 12h8"/></svg>
+            <span>Sets</span>
+          </button>
+          <button type="button" id="sets" hidden title="Start the next set early, or end the current one">
+            <span>Start set</span>
+          </button>
+          <div id="rest" role="status" hidden>
+            <svg class="rest-ring" viewBox="0 0 36 36" aria-hidden="true">
+              <circle class="track" cx="18" cy="18" r="15.5"/>
+              <circle class="fill" cx="18" cy="18" r="15.5"/>
+            </svg>
+            <span id="rest-label"></span>
+          </div>
+        </div>
+      </div>
+      </div>
     </section>
 
     <figure class="history">
@@ -138,6 +157,22 @@
         <div><dt>Training load</dt><dd><span id="load">—</span> <small>pts</small></dd></div>
       </dl>
       <p id="insights-note" hidden></p>
+      <dl class="analysis">
+        <div><dt>Sets · peak · rest</dt><dd id="sets-summary">—</dd><dd id="set-highlights" class="highlights"></dd></div>
+        <div><dt>Cardiac drift</dt><dd id="drift">—</dd></div>
+        <div><dt>Recovery constant</dt><dd id="tau">—</dd></div>
+        <div><dt>Beat intervals</dt><dd id="hrv">—</dd></div>
+      </dl>
+      <section class="training" aria-labelledby="training-title">
+        <div class="panel-heading"><h3 id="training-title">Training · last 4 weeks</h3><span id="balance"></span></div>
+        <p id="balance-detail" class="training-detail"></p>
+        <div class="mix">
+          <div><span>Easy</span><i><b id="mix-low"></b></i><small id="mix-low-value">—</small></div>
+          <div><span>Moderate</span><i><b id="mix-moderate"></b></i><small id="mix-moderate-value">—</small></div>
+          <div><span>Hard</span><i><b id="mix-high"></b></i><small id="mix-high-value">—</small></div>
+        </div>
+        <p id="trends" class="training-detail"></p>
+      </section>
       <section class="recovery" aria-labelledby="recovery-title">
         <div class="panel-heading">
           <h3 id="recovery-title">Heart rate recovery</h3>
@@ -174,6 +209,8 @@
         <p>Average BPM weights each reading by the time it covered. Gaps after a signal timeout are excluded.</p>
         <p>Live effort shows the percentage of your <a href="https://pubmed.ncbi.nlm.nih.gov/39893599/" target="_blank" rel="noreferrer">heart rate reserve</a> in use. Resting BPM is 0% and your maximum is 100%. Values below rest display as 0%.</p>
         <p><a href="https://doi.org/10.1093/eurheartj/ehaf1018" target="_blank" rel="noreferrer">Edwards training load</a> gives 1–5 points per minute starting at 50%, 60%, 70%, 80% and 90% of maximum BPM. It uses fixed bands independent of the graph colors. Compare similar workouts with the same maximum.</p>
+        <p>Turn on <strong>Sets</strong> for a strength session; walks and runs are never split into efforts. A set is detected as a rise of 12 BPM above the recent low and ends once the rate falls 6 BPM from its peak; <strong>Start set</strong> and <strong>End set</strong> override that early. The rest timer then runs until you reach your rest target, about 35% of heart rate reserve unless you set one. Cardiac drift compares the second half of a session with the first and needs 20 minutes. The recovery constant is the time for the excess rate to fall by about two thirds. Beat intervals appear only when the sensor sends them; HRV is the RMSSD of the last two minutes and is meaningful at rest.</p>
+        <p>Training balance compares this week's load with the 4-week weekly average. Around 0.8 to 1.3 is steady; above 1.5 is a spike. Easy, moderate and hard follow your zone colors: Base and Zone 1, Zone 2, Zone 3.</p>
         <p><a href="https://pubmed.ncbi.nlm.nih.gov/39325720/" target="_blank" rel="noreferrer">Recovery</a> compares your finish BPM with the last reading within two seconds before or at each checkpoint. Wrist readings can lag. These numbers describe your session and carry no clinical ratings.</p>
       </details>
     </dialog>
@@ -192,6 +229,9 @@
         </label>
         <label class="profile-field">Maximum heart rate
           <input id="maximum" type="number" inputmode="numeric" min="1" max="300">
+          <small>BPM</small>
+        </label>
+          <label class="profile-field">Rest target between sets<input id="rest-target" type="number" inputmode="numeric" min="1" max="300">
           <small>BPM</small>
         </label>
         <p id="profile-error" role="alert" hidden></p>

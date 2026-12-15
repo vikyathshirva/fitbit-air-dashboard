@@ -104,6 +104,10 @@ final class Dashboard: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
         "/style.css": "text/css",
         "/app.js": "text/javascript",
         "/charts.js": "text/javascript",
+        "/metrics.js": "text/javascript",
+        "/report.html": "text/html",
+        "/report.js": "text/javascript",
+        "/report.css": "text/css",
         "/pulse.svg": "image/svg+xml",
     ]
 
@@ -148,7 +152,8 @@ final class Dashboard: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        if action.request.url == Self.index, action.targetFrame?.isMainFrame == true {
+        if let url = action.request.url, url.scheme == Self.index.scheme, url.host == Self.index.host,
+           url.pathExtension == "html", action.targetFrame?.isMainFrame == true {
             return .allow
         }
         if action.navigationType == .linkActivated, let url = action.request.url, url.scheme == "https" {

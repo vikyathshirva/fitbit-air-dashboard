@@ -81,6 +81,49 @@ struct InsightsModel: Decodable {
     var countdown: String
     var recovery: RecoveryModel
     var session: SessionButton
+    var analysis: AnalysisModel?
+}
+
+struct AnalysisModel: Decodable {
+    struct Variability: Decodable { var available: Bool; var count: Int; var rmssd: Double?; var sdnn: Double? }
+    struct Drift: Decodable { var percent: Double; var first: Double; var second: Double; var minutes: Double }
+    struct SetEntry: Decodable, Identifiable {
+        var index: Int
+        var peak: Double
+        var duration: Double
+        var rest: Double?
+        var toTarget: Double?
+        var drop: Double?
+        var at: Double?
+        var id: Int { index }
+        enum CodingKeys: String, CodingKey { case index = "set", peak, duration, rest, toTarget, drop, at }
+    }
+    struct SetHighlight: Decodable {
+        var index: Int
+        var peak: Double?
+        var seconds: Double?
+        enum CodingKeys: String, CodingKey { case index = "set", peak, seconds }
+    }
+    struct RecoveryDrift: Decodable { var first: Double; var last: Double; var percent: Double? }
+    struct Sets: Decodable {
+        var count: Int; var averagePeak: Double?; var averageRest: Double?
+        var highest: SetHighlight?; var quickest: SetHighlight?; var recoveryDrift: RecoveryDrift?; var list: [SetEntry]?
+    }
+    struct RestState: Decodable { var state: String; var target: Double; var set: Int; var peak: Double?; var setElapsed: Double?; var restElapsed: Double? }
+    struct Balance: Decodable { var acute: Double; var chronic: Double; var ratio: Double?; var status: String; var unit: String; var sessions: Int }
+    struct Mix: Decodable { var low: Double; var moderate: Double; var high: Double; var sessions: Int; var minutes: Double }
+    struct Trends: Decodable { var sessions: Int; var maxSeen: Double?; var recentTau: Double?; var averageTau: Double?; var averageDrift: Double? }
+    var rr: Bool?
+    var rrSource: String
+    var strength: Bool?
+    var hrv: Variability
+    var drift: Drift?
+    var sets: Sets
+    var rest: RestState?
+    var tau: Double?
+    var balance: Balance?
+    var mix: Mix?
+    var trends: Trends
 }
 
 struct RecoveryModel: Decodable {
@@ -109,6 +152,9 @@ struct SessionButton: Decodable {
     var paused: Bool?
     var label: String
     var pauseLabel: String?
+    var setActive: Bool?
+    var setLabel: String?
+    var strength: Bool?
 }
 
 struct SessionRecord: Decodable, Identifiable {
@@ -122,6 +168,14 @@ struct SessionRecord: Decodable, Identifiable {
     var changes: [Double?]
     var high: Double?
     var low: Double?
+    var mode: String?
+    var starts: [Double]?
+    var series: [[Double?]]?
+    var recovery: [[Double]]?
+    var drift: Double?
+    var sets: AnalysisModel.Sets?
+    var tau: Double?
+    var rmssd: Double?
     var zones: [ZoneTime]
     var id: Double { ended }
 

@@ -21,6 +21,7 @@ struct PulseLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing) {
+                        if let rest = context.state.rest { RestPill(rest: rest) }
                         Text(context.state.zoneName.isEmpty ? context.state.state : context.state.zoneName)
                             .font(.caption.weight(.semibold))
                         if context.state.recording {
@@ -64,6 +65,7 @@ private struct LockScreenView: View {
                     if !state.zoneName.isEmpty {
                         Text("· " + state.zoneName.uppercased()).font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.9))
                     }
+                    if let rest = state.rest { RestPill(rest: rest) }
                     Spacer()
                     if state.recording {
                         VStack(alignment: .trailing, spacing: 2) {
@@ -82,6 +84,28 @@ private struct LockScreenView: View {
     private var status: String {
         if state.recording { return state.paused ? "Paused" : "Recording" }
         return state.state
+    }
+}
+
+/// Compact set state beside the BPM, colored so readiness reads at a glance.
+private struct RestPill: View {
+    let rest: PulseActivityAttributes.RestInfo
+
+    private var color: Color {
+        switch rest.state {
+        case "ready": return .green
+        case "working": return .red
+        default: return .orange
+        }
+    }
+
+    var body: some View {
+        Text(rest.short)
+            .font(.caption2.weight(.bold)).monospacedDigit()
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(color.opacity(0.85), in: Capsule())
+            .foregroundStyle(rest.state == "ready" ? Color.black : Color.white)
+            .lineLimit(1).fixedSize()
     }
 }
 

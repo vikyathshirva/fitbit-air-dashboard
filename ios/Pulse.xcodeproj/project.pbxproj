@@ -29,6 +29,7 @@
 		A760D648D42F340C18133266 /* public in Resources */ = {isa = PBXBuildFile; fileRef = 92138982B02A47E5EECCF186 /* public */; };
 		AB1D6756699420669D73ADF7 /* PulseActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFB107641C9BB319F76B778E /* PulseActivity.swift */; };
 		C5B1E0D08D8B9AAA46329114 /* LiveBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02025F4B79283E9E73EFE209 /* LiveBridge.swift */; };
+		D5AAA31D8019DAA4DE10E09D /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 863360A312FB4390678D43E7 /* ReportView.swift */; };
 		D6328F0E96F981D6D329A869 /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AF4798A267FC2804B5A6F35 /* WatchBridge.swift */; };
 		D89BE77424B91E56B9FF1441 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0EEF346D1A5F99B6D75474EC /* Assets.xcassets */; };
 		DEDE36447F5890525B8212BE /* HeartRateBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4576E97FA90929E980EEAE9 /* HeartRateBridge.swift */; };
@@ -103,6 +104,7 @@
 		658BC99EE552C7E68CBA5EB8 /* PulseWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PulseWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		71AC7C2F7CF61A0B461CCDC9 /* DashboardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardTests.swift; sourceTree = "<group>"; };
 		75DB7DA0FB12FD7C31DC2603 /* ECGView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECGView.swift; sourceTree = "<group>"; };
+		863360A312FB4390678D43E7 /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
 		8B04579371793B1D26E1EBAD /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		92138982B02A47E5EECCF186 /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; name = public; path = ../public; sourceTree = SOURCE_ROOT; };
 		9D5309CAF2CC1BC7C626E937 /* PulseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseApp.swift; sourceTree = "<group>"; };
@@ -130,6 +132,7 @@
 				481C569B7C9AB8DC061667C6 /* PrivacyInfo.xcprivacy */,
 				2A2286B9F1DCBECA1236EDA9 /* ProfileView.swift */,
 				9D5309CAF2CC1BC7C626E937 /* PulseApp.swift */,
+				863360A312FB4390678D43E7 /* ReportView.swift */,
 				CCBD314E5D7EBC90A89134A5 /* SettingsBridge.swift */,
 				1AF4798A267FC2804B5A6F35 /* WatchBridge.swift */,
 				419B87AAF168D5CC94B71DA8 /* ZonesView.swift */,
@@ -407,6 +410,7 @@
 				F0E973E58EF7301D7FD0DC72 /* ProfileView.swift in Sources */,
 				AB1D6756699420669D73ADF7 /* PulseActivity.swift in Sources */,
 				2A294741604ED11BCA7E7E11 /* PulseApp.swift in Sources */,
+				D5AAA31D8019DAA4DE10E09D /* ReportView.swift in Sources */,
 				986B6E7C4BC4D3CF614B7D97 /* SettingsBridge.swift in Sources */,
 				D6328F0E96F981D6D329A869 /* WatchBridge.swift in Sources */,
 				5785474838B264766C88726C /* ZonesView.swift in Sources */,

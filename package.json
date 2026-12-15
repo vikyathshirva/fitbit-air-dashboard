@@ -5,6 +5,6 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test",
-    "check": "node --check server.mjs && node --check public/app.js && node --check public/charts.js"
+    "check": "node --check server.mjs && node --check public/app.js && node --check public/charts.js && node --check public/metrics.js && node --check public/report.js"
   }
 }

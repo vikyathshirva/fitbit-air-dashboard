@@ -7,12 +7,13 @@ struct ProfileView: View {
     @State private var weight: String
     @State private var resting: String
     @State private var maximum: String
+    @State private var restTarget: String
     @State private var remember: Bool
     @State private var error: String?
     @State private var saving = false
     @FocusState private var focused: Field?
 
-    private enum Field { case weight, resting, maximum }
+    private enum Field { case weight, resting, maximum, restTarget }
 
     init(bridge: SettingsBridge, draft: ProfileDraft) {
         self.bridge = bridge
@@ -20,6 +21,7 @@ struct ProfileView: View {
         _weight = State(initialValue: draft.kg.map(Self.text) ?? "")
         _resting = State(initialValue: draft.resting.map(Self.text) ?? "")
         _maximum = State(initialValue: draft.maximum.map(Self.text) ?? "")
+        _restTarget = State(initialValue: draft.restTarget.map(Self.text) ?? "")
         _remember = State(initialValue: draft.remember)
     }
 
@@ -42,6 +44,13 @@ struct ProfileView: View {
                     Text("Insights").textCase(nil)
                 } footer: {
                     Text("A known maximum enables training load. Live effort also needs your resting BPM. Pulse never infers your maximum from a session.")
+                }
+                Section {
+                    field("Rest target between sets", unit: "bpm", text: $restTarget, field: .restTarget)
+                } header: {
+                    Text("Strength").textCase(nil)
+                } footer: {
+                    Text("The rest timer reads ready once your heart rate falls to this value." + (draft.restDefault.map { " Leave blank to use \(Int($0)) bpm, about 35% of your heart rate reserve." } ?? ""))
                 }
                 Section {
                     Toggle("Remember my details on this iPhone", isOn: $remember)
@@ -96,6 +105,7 @@ struct ProfileView: View {
         inputs["kg"] = Self.number(weight) ?? NSNull()
         inputs["resting"] = Self.number(resting) ?? NSNull()
         inputs["maximum"] = Self.number(maximum) ?? NSNull()
+        inputs["restTarget"] = Self.number(restTarget) ?? NSNull()
         bridge.call("saveProfile", argument: inputs) { message in
             saving = false
             if let message { error = message } else { bridge.profile = nil }

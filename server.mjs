@@ -11,6 +11,11 @@ const assets = new Map([
   ['/style.css', ['style.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],
   ['/charts.js', ['charts.js', 'text/javascript']],
+  ['/metrics.js', ['metrics.js', 'text/javascript']],
+  ['/report', ['report.html', 'text/html']],
+  ['/report.html', ['report.html', 'text/html']],
+  ['/report.js', ['report.js', 'text/javascript']],
+  ['/report.css', ['report.css', 'text/css']],
 ]);
 const port = Number(process.env.PORT || 4317);
 createServer(async (req, res) => {

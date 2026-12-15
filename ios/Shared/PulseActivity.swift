@@ -13,7 +13,35 @@ struct PulseActivityAttributes: ActivityAttributes {
         var paused: Bool
         var tracked: Double        // seconds with valid readings this session
         var kcal: Double?
+        var rest: RestInfo?
         var updated: Date
+    }
+
+    struct RestInfo: Codable, Hashable {
+        var state: String      // working, resting, ready
+        var set: Int
+        var peak: Int?
+        var target: Int
+        var elapsed: Int?
+
+        var text: String {
+            switch state {
+            case "working": return "Set \(set) · \(peak ?? 0) bpm"
+            case "resting": return "Set \(set) done · rest \(PulseFormat.duration(Double(elapsed ?? 0))) → \(target)"
+            case "ready": return "Ready for set \(set + 1)"
+            default: return ""
+            }
+        }
+
+        /// Fits beside the BPM: "Set 3", "Rest 0:42" or "Ready".
+        var short: String {
+            switch state {
+            case "working": return "Set \(set)"
+            case "resting": return "Rest " + PulseFormat.duration(Double(elapsed ?? 0))
+            case "ready": return "Ready"
+            default: return ""
+            }
+        }
     }
 
     var source: String             // "fitbit" or "watch"

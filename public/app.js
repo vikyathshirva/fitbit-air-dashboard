@@ -10,6 +10,18 @@ import {
   secondsShown,
   zoneFor,
 } from './charts.js';
+import {
+  cardiacDrift,
+  compactSeries,
+  createRestTracker,
+  createVariability,
+  intensityDistribution,
+  parseHeartRate,
+  recoveryTimeConstant,
+  restTarget,
+  trainingBalance,
+  trends,
+} from './metrics.js';
 
 const monitor = document.getElementById('monitor');
 const pair = document.getElementById('pair');
@@ -29,7 +41,7 @@ const zones = [
   { name: 'Zone 3', start: 140, color: '#ffb73e' },
 ];
 const records = { high: null, low: null };
-const draw = createMonitor(zones, records);
+const draw = createMonitor(zones, records, { sweep: Boolean(window.pulseWatch) });
 const zoneText = document.getElementById('active-zone');
 const ranges = document.getElementById('ranges');
 const settings = document.getElementById('zone-settings');
@@ -44,6 +56,7 @@ const calorieSettings = document.getElementById('calorie-settings');
 const weight = document.getElementById('weight');
 const resting = document.getElementById('resting');
 const maximum = document.getElementById('maximum');
+const restInput = document.getElementById('rest-target');
 const profileError = document.getElementById('profile-error');
 const remember = document.getElementById('remember');
 const historyBox = document.getElementById('session-history');
@@ -54,6 +67,20 @@ let recording = false;
 let paused = false;
 let recordingStart = 0;
 const pause = document.getElementById('pause');
+const restBar = document.getElementById('rest');
+const setsButton = document.getElementById('sets');
+const modeButton = document.getElementById('sets-mode');
+const strengthKey = 'pulse:strength';
+let strength = false; // Sets mode: auto-detect sets and time the rest
+const inStrength = () => strength || rest.sets.length > 0;
+const restLabel = document.getElementById('rest-label');
+const variability = createVariability();
+const rest = createRestTracker(() => restTarget(profile));
+const series = []; // one reading per second while recording, for drift
+let lastSeriesTime = -Infinity;
+let rrSupported = null; // unknown until the first Bluetooth packet
+let historyCache = null;
+let audio = null;
 const insights = document.getElementById('insights');
 const panel = document.getElementById('insights-panel');
 const recoveryAction = document.getElementById('recovery-action');
@@ -158,6 +185,7 @@ function renderTotals(now) {
     ? 'Estimated session calories including rest · Edit your details'
     : 'Enter your weight and resting heart rate to estimate calories';
   if (burn.title !== title) burn.title = title;
+  renderRest(now);
   renderInsights(now, metrics, inputs);
 }
 
@@ -231,13 +259,95 @@ function insightsModel(now, metrics, inputs) {
       points: check ? check.points : [],
     },
     session: sessionButtonModel(),
+    analysis: analysisModel(now, check),
   };
 }
 
+// Set detection, variability, drift and the history-wide training picture.
+function analysisModel(now, check) {
+  const connected = state === 'live' || state === 'waiting';
+  const restState = rest.read(now);
+  const saved = history();
+  return {
+    rr: source === 'watch' && connected ? false : rrSupported,
+    rrSource: source,
+    hrv: variability.read(),
+    strength: inStrength(),
+    drift: inStrength() ? null : cardiacDrift(series),
+    sets: rest.summary(),
+    rest: strength && connected && restState.state !== 'idle' ? restState : null,
+    tau: check ? recoveryTimeConstant(check.points) : null,
+    balance: trainingBalance(saved),
+    mix: intensityDistribution(saved),
+    trends: trends(saved),
+  };
+}
+
+function restText(info) {
+  const target = info.target + ' bpm';
+  if (info.state === 'working')
+    return 'Set ' + info.set + ' · ' + formatDuration(info.setElapsed) + (info.peak ? ' · ' + info.peak + ' bpm' : '');
+  if (info.state === 'resting')
+    return 'Rest ' + formatDuration(info.restElapsed) + ' · ' + (bpm ?? '—') + ' → ' + target;
+  if (info.state === 'ready') return 'Ready for set ' + (info.set + 1) + ' · ' + formatDuration(info.restElapsed);
+  return '';
+}
+
+function shortClock(seconds) {
+  const whole = Math.max(0, Math.floor(seconds));
+  return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
+}
+
+// A small ring beside the set buttons: red while a set runs, amber filling as
+// heart rate falls to the rest target, green with a tick when ready.
+function renderRest(now) {
+  const info = rest.read(now);
+  const connected = state === 'live' || state === 'waiting';
+  const show = strength && connected && info.state !== 'idle';
+  restBar.hidden = !show;
+  if (!show) return;
+  restBar.dataset.state = info.state;
+  restBar.title = restText(info);
+  let fraction = 1;
+  let label = '';
+  if (info.state === 'working') label = 'S' + info.set;
+  else if (info.state === 'resting') {
+    label = shortClock(info.restElapsed);
+    fraction = info.peak && bpm ? Math.min(1, Math.max(0, (info.peak - bpm) / Math.max(1, info.peak - info.target))) : 0;
+  } else label = '✓';
+  if (restLabel.textContent !== label) restLabel.textContent = label;
+  restBar.style.setProperty('--progress', fraction.toFixed(3));
+}
+
+function readyCue() {
+  nativeLive?.post({ type: 'haptic', kind: 'ready' });
+  if (!audio) return;
+  try {
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.frequency.value = 880;
+    gain.gain.value = 0.0001;
+    oscillator.connect(gain).connect(audio.destination);
+    const at = audio.currentTime;
+    gain.gain.exponentialRampToValueAtTime(0.18, at + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.28);
+    oscillator.start(at);
+    oscillator.stop(at + 0.3);
+  } catch {
+    // Audio is a convenience only.
+  }
+}
+
 function renderInsights(now, metrics, inputs) {
+  // The header label needs only the recovery countdown; the full model, with
+  // its history-wide analysis, is built only while a panel is showing.
+  const previewing = state === 'preview';
+  const result = (previewing ? demoRecovery : recovery)?.read(previewing ? 120 : now);
+  const running = Boolean(result?.remaining);
+  insights.toggleAttribute('data-running', running);
+  updateText('insights-label', running ? formatDuration(result.remaining) : 'Insights');
+  if (!nativeInsights?.open && !panel.open) return;
   const model = insightsModel(now, metrics, inputs);
-  insights.toggleAttribute('data-running', model.running);
-  updateText('insights-label', model.running ? model.countdown : 'Insights');
   if (nativeInsights?.open) {
     if (now - lastInsightsPost < 0.25) return;
     lastInsightsPost = now;
@@ -269,11 +379,57 @@ function renderInsights(now, metrics, inputs) {
     updateText('after-one', check.afterOne);
     updateText('after-two', check.afterTwo);
   }
+  renderAnalysis(model.analysis);
   updateText('recovery-status', check.status);
   recoveryAction.hidden = !check.actionVisible;
   recoveryAction.disabled = !check.actionEnabled;
   updateText('recovery-action', check.actionLabel);
   updateText('recovery-help', check.help);
+}
+
+function renderAnalysis(analysis) {
+  const { sets, drift, tau, hrv, balance, mix, trends: trend } = analysis;
+  updateText(
+    'sets-summary',
+    !analysis.strength
+      ? 'Off · turn on Sets for a strength session'
+      : sets.count
+      ? sets.count + ' · peak ' + sets.averagePeak + ' · rest ' + (sets.averageRest === null ? '—' : formatDuration(sets.averageRest))
+      : 'Waiting for the first set'
+  );
+  updateText('set-highlights', setHighlights(sets));
+  updateText('drift', drift ? (drift.percent > 0 ? '+' : '') + drift.percent + '% over ' + drift.minutes + ' min' : analysis.strength ? 'Cardio sessions only' : '—');
+  updateText('tau', tau ? tau + ' s' : '—');
+  let beat = 'Not provided by this source';
+  if (analysis.rr === null) beat = 'Waiting for the first reading';
+  else if (analysis.rr) beat = hrv.rmssd !== null ? 'RMSSD ' + hrv.rmssd + ' ms' : 'Beat intervals received · collecting';
+  updateText('hrv', beat);
+  updateText(
+    'balance',
+    balance ? balance.status + (balance.ratio !== null ? ' · ratio ' + balance.ratio.toFixed(2) : '') : '—'
+  );
+  updateText('balance-detail', balance ? 'This week ' + balance.acute + ' · 4-week average ' + balance.chronic + ' ' + balance.unit : '');
+  for (const key of ['low', 'moderate', 'high']) {
+    const bar = document.getElementById('mix-' + key);
+    bar.style.width = (mix ? mix[key] : 0) + '%';
+    updateText('mix-' + key + '-value', mix ? mix[key] + '%' : '—');
+  }
+  updateText(
+    'trends',
+    trend.sessions
+      ? trend.sessions + ' sessions · max seen ' + (trend.maxSeen ?? '—') + ' bpm' + (trend.averageTau ? ' · recovery ' + trend.averageTau + ' s' : '') + (trend.averageDrift !== null ? ' · drift ' + trend.averageDrift + '%' : '')
+      : 'No sessions in the last 30 days'
+  );
+}
+
+function setHighlights(sets) {
+  if (!sets?.count) return '';
+  const parts = [];
+  if (sets.highest) parts.push('Highest set ' + sets.highest.set + ' at ' + sets.highest.peak + ' bpm');
+  if (sets.quickest) parts.push('quickest recovery set ' + sets.quickest.set + ' in ' + formatDuration(sets.quickest.seconds));
+  if (sets.recoveryDrift?.percent !== null && sets.recoveryDrift)
+    parts.push('recovery ' + (sets.recoveryDrift.percent > 0 ? 'slowed ' : 'quickened ') + Math.abs(sets.recoveryDrift.percent) + '% from set 1 to ' + sets.count);
+  return parts.join(' · ');
 }
 
 function openInsights() {
@@ -335,6 +491,12 @@ nativeInsights?.addEventListener('action', (event) => {
     case 'pause':
       togglePause();
       break;
+    case 'set':
+      toggleSet();
+      break;
+    case 'strength':
+      setStrength(!strength);
+      break;
     case 'profile':
       nativeInsights.open = false;
       editProfile(false);
@@ -356,8 +518,42 @@ function sessionButtonModel() {
     paused,
     label: recording ? 'End session' : 'Start session',
     pauseLabel: paused ? 'Resume' : 'Pause',
+    strength,
+    setActive: rest.read(seconds()).state === 'working',
+    setLabel: rest.read(seconds()).state === 'working' ? 'End set' : 'Start set',
   };
 }
+
+// Sets mode: sets are detected from the heart rate, and the rest timer runs
+// between them. Off by default so walks and runs are never split into
+// efforts. The last choice is remembered.
+function setStrength(on) {
+  strength = Boolean(on);
+  rest.clear();
+  try {
+    localStorage.setItem(strengthKey, strength ? '1' : '0');
+  } catch {
+    // Preference lasts until reload.
+  }
+  renderSessionButton();
+  renderTotals(seconds());
+  postLive(seconds(), true);
+}
+modeButton.addEventListener('click', () => setStrength(!strength));
+
+// Manual override: start the next set before the rise is detected, or end
+// the current one early.
+function toggleSet() {
+  const now = seconds();
+  if (!strength || !(state === 'live' || state === 'waiting')) return;
+  if (rest.read(now).state === 'working') rest.endSet(now);
+  else rest.beginSet(now);
+  if (rest.takeReady()) readyCue();
+  renderSessionButton();
+  renderTotals(now);
+  postLive(now, true);
+}
+setsButton.addEventListener('click', toggleSet);
 
 function renderSessionButton() {
   const model = sessionButtonModel();
@@ -367,6 +563,11 @@ function renderSessionButton() {
   pause.hidden = !(model.visible && model.recording);
   pause.querySelector('span').textContent = model.pauseLabel;
   pause.toggleAttribute('data-paused', model.paused);
+  modeButton.hidden = !model.visible;
+  modeButton.setAttribute('aria-pressed', String(model.strength));
+  setsButton.hidden = !(model.visible && model.strength);
+  setsButton.toggleAttribute('data-active', model.setActive);
+  setsButton.querySelector('span').textContent = model.setLabel;
 }
 
 function pauseRecording() {
@@ -424,7 +625,20 @@ function postLive(now, force = false) {
     paused,
     tracked: metrics.tracked,
     kcal: metrics.kcal,
+    rest: restForLive(now),
   });
+}
+
+function restForLive(now) {
+  const info = rest.read(now);
+  if (!strength || !(state === 'live' || state === 'waiting') || info.state === 'idle') return null;
+  return {
+    state: info.state,
+    set: info.set,
+    peak: info.peak,
+    target: info.target,
+    elapsed: info.restElapsed === null ? null : Math.round(info.restElapsed),
+  };
 }
 
 function startRecording() {
@@ -432,6 +646,9 @@ function startRecording() {
   const now = seconds();
   totals.reset();
   resetRecords();
+  rest.reset();
+  series.length = 0;
+  lastSeriesTime = -Infinity;
   recording = true;
   paused = false;
   recordingStart = now;
@@ -486,12 +703,18 @@ function loadHistory() {
 }
 
 function storeHistory(list) {
+  historyCache = null;
   try {
     localStorage.setItem(historyKey, JSON.stringify(list));
     return true;
   } catch {
     return false;
   }
+}
+
+function history() {
+  historyCache ??= loadHistory();
+  return historyCache;
 }
 
 function saveSession(now) {
@@ -512,13 +735,34 @@ function saveSession(now) {
     changes,
     high: records.high?.bpm ?? null,
     low: records.low?.bpm ?? null,
+    mode: inStrength() ? 'strength' : 'cardio',
+    drift: inStrength() ? null : cardiacDrift(series)?.percent ?? null,
+    sets: inStrength()
+      ? {
+          ...rest.summary(),
+          peaks: undefined,
+          list: rest
+            .summary()
+            .list.slice(0, 80)
+            .map((entry) => ({ ...entry, start: undefined, at: Math.round(entry.start - recordingStart) })),
+        }
+      : null,
+    series: compactSeries(series, recordingStart),
+    recovery: (result?.elapsed >= 60 ? recovery : previousCheck)?.points.map((point) => [
+      Math.round(point.elapsed),
+      point.bpm,
+    ]) ?? null,
+    tau: recoveryTimeConstant((result?.elapsed >= 60 ? recovery : previousCheck)?.points),
+    rmssd: variability.read().rmssd,
+    rr: rrSupported,
   };
-  const list = [summary, ...loadHistory()].slice(0, historyLimit);
+  const list = [summary, ...history()].slice(0, historyLimit);
   if (!storeHistory(list)) notify('Session totals are available here until you reconnect or reload.');
   nativeInsights?.post({ type: 'history', history: historyForNative() });
 }
 
 function clearHistory() {
+  historyCache = null;
   try {
     localStorage.removeItem(historyKey);
     localStorage.removeItem(summaryKey);
@@ -540,7 +784,7 @@ function sessionZones(saved) {
 }
 
 function historyForNative() {
-  return loadHistory().map((saved) => ({
+  return history().map((saved) => ({
     ended: saved.ended,
     started: Number.isFinite(saved.started) ? saved.started : null,
     source: saved.source ?? null,
@@ -553,6 +797,14 @@ function historyForNative() {
     changes: [0, 1].map((i) => (Number.isFinite(saved.changes?.[i]) ? saved.changes[i] : null)),
     high: Number.isFinite(saved.high) ? saved.high : null,
     low: Number.isFinite(saved.low) ? saved.low : null,
+    mode: saved.mode ?? null,
+    starts: saved.starts,
+    series: Array.isArray(saved.series) ? saved.series : null,
+    recovery: Array.isArray(saved.recovery) ? saved.recovery : null,
+    drift: Number.isFinite(saved.drift) ? saved.drift : null,
+    sets: saved.sets?.count ? saved.sets : null,
+    tau: Number.isFinite(saved.tau) ? saved.tau : null,
+    rmssd: Number.isFinite(saved.rmssd) ? saved.rmssd : null,
     zones: sessionZones(saved),
   }));
 }
@@ -567,7 +819,7 @@ function formatEnded(ended) {
 }
 
 function showHistory() {
-  const list = loadHistory();
+  const list = history();
   historyBox.open = false;
   historyBox.hidden = !list.length;
   document.getElementById('history-count').textContent = list.length ? String(list.length) : '';
@@ -602,10 +854,32 @@ function showHistory() {
       if (Number.isFinite(saved.high) && Number.isFinite(saved.low))
         row('High · Low', saved.high + ' · ' + saved.low + ' bpm');
       if (Number.isFinite(saved.load)) row('Training load', saved.load.toFixed(1) + ' pts');
+      if (saved.sets?.count) {
+        row('Sets', saved.sets.count + ' · peak ' + saved.sets.averagePeak + ' · rest ' + (Number.isFinite(saved.sets.averageRest) ? formatDuration(saved.sets.averageRest) : '—'));
+        if (saved.sets.highest) row('Highest set', 'Set ' + saved.sets.highest.set + ' · ' + saved.sets.highest.peak + ' bpm');
+        if (saved.sets.quickest) row('Quickest recovery', 'Set ' + saved.sets.quickest.set + ' · ' + formatDuration(saved.sets.quickest.seconds));
+        if (saved.sets.recoveryDrift?.percent !== null && saved.sets.recoveryDrift)
+          row('Recovery drift', (saved.sets.recoveryDrift.percent > 0 ? '+' : '') + saved.sets.recoveryDrift.percent + '% · ' + formatDuration(saved.sets.recoveryDrift.first) + ' → ' + formatDuration(saved.sets.recoveryDrift.last));
+        for (const entry of saved.sets.list ?? [])
+          row('Set ' + entry.set, formatDuration(entry.duration) + ' · peak ' + entry.peak + (entry.toTarget === null ? '' : ' · ready in ' + formatDuration(entry.toTarget)) + (entry.rest === null ? '' : ' · rest ' + formatDuration(entry.rest)));
+      }
+      if (Number.isFinite(saved.drift)) row('Cardiac drift', (saved.drift > 0 ? '+' : '') + saved.drift + '%');
+      if (Number.isFinite(saved.tau)) row('Recovery constant', saved.tau + ' s');
+      if (Number.isFinite(saved.rmssd)) row('HRV (RMSSD)', saved.rmssd + ' ms');
       for (const i of [0, 1]) {
         if (Number.isFinite(saved.changes?.[i]))
           row('Recovery · ' + (i + 1) + ' min', changeLabel(saved.changes[i]));
       }
+      if (saved.mode) row('Mode', saved.mode === 'strength' ? 'Strength' : 'Cardio');
+      const link = document.createElement('a');
+      link.href = '/report.html?ended=' + saved.ended;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      link.className = 'report-link';
+      link.textContent = 'Open report';
+      const reportRow = document.createElement('dt');
+      reportRow.append(link);
+      totalsList.append(reportRow, document.createElement('dd'));
       if (saved.source) row('Source', saved.source === 'watch' ? 'Apple Watch' : 'Fitbit Air');
       entry.append(heading, totalsList);
       item.append(entry);
@@ -627,6 +901,8 @@ function editProfile(requireCalories) {
         kg: profile?.kg ?? null,
         resting: profile?.resting ?? null,
         maximum: profile?.maximum ?? null,
+        restTarget: profile?.restTarget ?? null,
+        restDefault: restTarget({ resting: profile?.resting, maximum: profile?.maximum }),
         remember: Boolean(profile && loadLocal(profileKey)),
         requireCalories,
         hasProfile: Boolean(profile),
@@ -638,6 +914,7 @@ function editProfile(requireCalories) {
   weight.value = profile?.kg ?? '';
   resting.value = profile?.resting ?? '';
   maximum.value = profile?.maximum ?? '';
+  restInput.value = profile?.restTarget ?? '';
   weight.required = resting.required = requireCalories;
   profileError.hidden = true;
   remember.checked = Boolean(profile && loadLocal(profileKey));
@@ -650,12 +927,13 @@ burn.addEventListener('click', () => editProfile(true));
 document.getElementById('edit-metrics').addEventListener('click', () => editProfile(false));
 
 function validProfile(inputs) {
-  if (!inputs || !(inputs.kg || inputs.resting || inputs.maximum)) return false;
+  if (!inputs || !(inputs.kg || inputs.resting || inputs.maximum || inputs.restTarget)) return false;
   const rateValid = (rate) => rate == null || (Number.isInteger(rate) && rate >= 1 && rate <= 300);
   return (
     (inputs.kg == null || (Number.isFinite(inputs.kg) && inputs.kg >= 1 && inputs.kg <= 999)) &&
     rateValid(inputs.resting) &&
     rateValid(inputs.maximum) &&
+    rateValid(inputs.restTarget) &&
     (!inputs.resting || !inputs.maximum || inputs.resting < inputs.maximum)
   );
 }
@@ -685,6 +963,7 @@ document.getElementById('calorie-form').addEventListener('submit', (event) => {
     kg: weight.valueAsNumber || null,
     resting: resting.valueAsNumber || null,
     maximum: maximum.valueAsNumber || null,
+    restTarget: restInput.valueAsNumber || null,
   };
   const error = profileError_(inputs);
   if (error) {
@@ -701,6 +980,7 @@ if (nativeSettings) {
       kg: Number.isFinite(values?.kg) ? values.kg : null,
       resting: Number.isFinite(values?.resting) ? values.resting : null,
       maximum: Number.isFinite(values?.maximum) ? values.maximum : null,
+      restTarget: Number.isFinite(values?.restTarget) ? values.restTarget : null,
     };
     const error = profileError_(inputs);
     if (error) return error;
@@ -937,14 +1217,11 @@ function updatePreview(now) {
 
 function receiveHeart(event) {
   if (event.target !== session?.characteristic) return;
-  const bytes = event.target.value;
-  if (!bytes || bytes.byteLength < 2) return;
-  const flags = bytes.getUint8(0);
-  const wide = (flags & 1) !== 0;
-  if (wide && bytes.byteLength < 3) return;
-  const value = wide ? bytes.getUint16(1, true) : bytes.getUint8(1);
-  const lostContact = (flags & 6) === 4;
-  acceptReading(value, lostContact);
+  const packet = parseHeartRate(event.target.value);
+  if (!packet) return;
+  rrSupported = packet.rrSupported;
+  if (packet.rr.length) variability.add(packet.rr, seconds());
+  acceptReading(packet.bpm, packet.lostContact);
 }
 
 function receiveWatch(event) {
@@ -967,6 +1244,16 @@ function acceptReading(value, lostContact) {
   const time = seconds();
   trimHistory(time);
   addSample({ time, bpm: value, breakBefore: resumed });
+  if (strength) {
+    rest.add({ time, bpm: value, breakBefore: resumed });
+    // Cue from the data path so it also fires while the page is in the background.
+    if (rest.takeReady()) readyCue();
+  }
+  if (recording && !paused && time - lastSeriesTime >= 1) {
+    series.push({ time, bpm: value });
+    if (series.length > 6 * 3600) series.shift();
+    lastSeriesTime = time;
+  }
   displayRate(value);
   postLive(time);
 }
@@ -976,6 +1263,9 @@ function stopSession() {
   const now = seconds();
   totals.pause(now);
   if (recording) endRecording(now);
+  rest.clear();
+  variability.reset();
+  rrSupported = null;
   recovery = previousCheck = plottedPoint = null;
   session = undefined;
   if (current?.source === 'watch') {
@@ -1081,6 +1371,11 @@ async function connectWatch(before) {
 async function togglePairing() {
   if (state === 'pairing') return;
   notify('');
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+  } catch {
+    audio = null;
+  }
   if (session) {
     stopSession();
     return;
@@ -1149,7 +1444,7 @@ function animate() {
   )
     renderTotals(now);
   trimHistory(now);
-  draw(now, bpm, samples);
+  draw(now, bpm, samples, rest.summary().peaks);
   requestAnimationFrame(animate);
 }
 
@@ -1161,7 +1456,9 @@ if (watch) showIdle();
 else showPreview();
 try {
   selectSource(localStorage.getItem(sourceKey));
+  strength = localStorage.getItem(strengthKey) === '1';
 } catch {
   selectSource('fitbit');
 }
+renderSessionButton();
 requestAnimationFrame(animate);
