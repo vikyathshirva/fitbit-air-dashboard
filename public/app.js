@@ -656,7 +656,16 @@ function postLive(now, force = false) {
     trace: liveTrace.slice(),
     beats: Math.round(liveBeats * 1000) / 1000,
     tick: liveTick,
+    history: liveHistory(now),
   });
+}
+
+// The session so far as at most 120 points for the widget's trend graph.
+function liveHistory(now) {
+  if (!recording || !series.length) return null;
+  const span = Math.max(60, now - recordingStart);
+  const step = Math.max(2, Math.ceil(span / 120));
+  return { span: Math.round(span), points: compactSeries(series, recordingStart, step, 6, 120) };
 }
 
 function restForLive(now) {

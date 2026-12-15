@@ -84,7 +84,14 @@ private struct LockScreenView: View {
                         }
                     }
                 }
-                if state.recording { ZoneRow(zones: state.zones, paused: state.paused) }
+                if state.recording {
+                    ZoneRow(zones: state.zones, paused: state.paused)
+                } else if state.trace.contains(where: { $0 > 0 }) {
+                    // Before a session starts, the last minute of heart rate.
+                    let trend = TrendChart.points(fromTrace: state.trace)
+                    TrendChart(points: trend.points, span: trend.span, zones: state.zones, accent: .white, line: .white)
+                        .frame(maxWidth: .infinity).frame(height: 34)
+                }
             }
             .padding(14)
         }

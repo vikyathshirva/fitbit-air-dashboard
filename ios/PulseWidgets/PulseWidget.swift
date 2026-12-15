@@ -12,7 +12,7 @@ struct PulseWidget: Widget {
                 .containerBackground(for: .widget) { PulseWidgetBackground(state: entry.state) }
         }
         .configurationDisplayName("Pulse")
-        .description("Live heart rate, zone and monitor trace from your session.")
+        .description("Heart rate, zone and the trend of your session.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
         .contentMarginsDisabled()
     }
@@ -34,11 +34,13 @@ struct PulseProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<PulseEntry>) -> Void) {
         let state = LiveState.load()
-        let entry = PulseEntry(date: .now, state: state)
+        let now = Date()
+        var entries = [PulseEntry(date: now, state: state)]
         // Re-render once a live reading would have gone stale, so the widget
         // stops looking live if the app was closed without disconnecting.
-        let stale = state?.isLive == true ? Date().addingTimeInterval(150) : Date().addingTimeInterval(3600)
-        completion(Timeline(entries: [entry, PulseEntry(date: stale, state: state)], policy: .after(stale.addingTimeInterval(3600))))
+        let stale = state?.isLive == true ? now.addingTimeInterval(150) : now.addingTimeInterval(3600)
+        entries.append(PulseEntry(date: stale, state: state))
+        completion(Timeline(entries: entries, policy: .after(stale.addingTimeInterval(3600))))
     }
 }
 
@@ -105,7 +107,7 @@ private struct PulseWidgetView: View {
                 if live, let rest = state?.rest { Text(rest.short).font(.caption2.weight(.bold)) }
             }
             if live, let state {
-                MonitorTrace(trace: state.trace, beats: state.beats, tick: state.tick, window: 3, line: .white, glow: .white)
+                TrendChart(points: state.trend.points, span: state.trend.span, accent: .white, line: .white)
                     .frame(maxWidth: .infinity).frame(height: 22)
             } else {
                 Text("Open Pulse to connect").font(.caption2)
@@ -119,7 +121,7 @@ private struct PulseWidgetView: View {
         VStack(alignment: .leading, spacing: 4) {
             header
             if live, let state {
-                MonitorTrace(trace: state.trace, beats: state.beats, tick: state.tick, window: 2.5, line: .white, glow: accent)
+                TrendChart(points: state.trend.points, span: state.trend.span, zones: state.zones, accent: accent, line: .white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Spacer(minLength: 0)
@@ -156,7 +158,7 @@ private struct PulseWidgetView: View {
                 }
                 .fixedSize()
                 if live, let state {
-                    MonitorTrace(trace: state.trace, beats: state.beats, tick: state.tick, window: 4, line: .white, glow: accent)
+                    TrendChart(points: state.trend.points, span: state.trend.span, zones: state.zones, accent: accent, line: .white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     Text("Open Pulse and connect to see your heart rate here.")
@@ -175,6 +177,9 @@ private struct PulseWidgetView: View {
             Text("Pulse").font(.caption.weight(.semibold))
             Spacer()
             if live, let state {
+                if let high = state.high, let low = state.low {
+                    Text("\(low)–\(high)").font(.caption2.monospacedDigit()).opacity(0.7)
+                }
                 Text(state.zoneName.isEmpty ? state.status : state.zoneName.uppercased())
                     .font(.caption2.weight(.bold)).foregroundStyle(accent)
             }
@@ -211,5 +216,17 @@ extension LiveState {
                 ZoneSlice(name: "Zone 2", color: "#45e7a4", range: "120–139", seconds: 420),
                 ZoneSlice(name: "Zone 3", color: "#ffb73e", range: "140+", seconds: 0)],
         recording: true, paused: false, tracked: 840, kcal: 96, rest: nil,
-        trace: Array(repeating: 128, count: 60), beats: 128, tick: 61, updated: .now)
+        trace: Array(repeating: 128, count: 60), beats: 128, tick: 61, refresh: 3,
+        history: LiveHistory(span: 840, points: samplePoints), updated: .now)
+
+    private static var samplePoints: [HistoryPoint] {
+        var points: [HistoryPoint] = []
+        for at in stride(from: 0, through: 840, by: 10) {
+            let t = Double(at)
+            let wave: Double = 36 * sin(t / 180)
+            let ripple: Double = 8 * sin(t / 37)
+            points.append(HistoryPoint(at: t, bpm: Int(96 + wave + ripple)))
+        }
+        return points
+    }
 }

@@ -44,18 +44,22 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
 
     /// Writes the snapshot for the widgets and asks them to redraw. Reloads are
     /// free while the app is in the foreground or has an active audio session,
-    /// which it keeps while a session records, so refresh every few seconds
-    /// then. Otherwise they count against the daily budget (roughly 40 to 70),
+    /// which it keeps while connected, so refresh every few seconds then. Otherwise they count against the daily budget (roughly 40 to 70),
     /// so space them out and always reload on connect and disconnect.
     private func share(_ snapshot: Snapshot) {
-        if snapshot.recording && snapshot.connected { audio.start() } else { audio.stop() }
+        if snapshot.connected { audio.start() } else { audio.stop() }
+        if let bpm = snapshot.bpm {
+            let zone = snapshot.zoneName.isEmpty ? snapshot.state : snapshot.zoneName
+            audio.showNowPlaying(title: "\(bpm) bpm · \(zone)", detail: snapshot.recording ? "Pulse · " + PulseFormat.duration(snapshot.tracked) : "Pulse")
+        }
+        let free = UIApplication.shared.applicationState == .active || audio.isRunning
+        let interval: TimeInterval = free ? 3 : 90
         LiveState(bpm: snapshot.bpm, connected: snapshot.connected, status: snapshot.state,
                   zoneName: snapshot.zoneName, zoneColor: snapshot.zoneColor, zones: snapshot.zones,
                   recording: snapshot.recording, paused: snapshot.paused, tracked: snapshot.tracked,
                   kcal: snapshot.kcal, rest: snapshot.rest, trace: snapshot.trace ?? [],
-                  beats: snapshot.beats ?? 0, tick: snapshot.tick ?? 0, updated: Date()).save()
-        let free = UIApplication.shared.applicationState == .active || audio.isRunning
-        let interval: TimeInterval = free ? 3 : 90
+                  beats: snapshot.beats ?? 0, tick: snapshot.tick ?? 0, refresh: interval,
+                  history: snapshot.history, updated: Date()).save()
         let edge = snapshot.connected != lastWidgetLive
         lastWidgetLive = snapshot.connected
         guard edge || Date().timeIntervalSince(lastWidgetReload) >= interval else { return }
@@ -78,6 +82,7 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         var trace: [Int]?
         var beats: Double?
         var tick: Int?
+        var history: LiveHistory?
     }
 
     private func decode(_ body: [String: Any]) -> Snapshot? {
