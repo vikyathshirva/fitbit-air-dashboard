@@ -3,6 +3,7 @@ import Combine
 import Foundation
 import UIKit
 import WebKit
+import WidgetKit
 
 /// Receives one-second live snapshots from the web app, keeps the screen awake
 /// while a session records, and mirrors the session to a Live Activity so the
@@ -12,6 +13,9 @@ import WebKit
 final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
     private var activity: Activity<PulseActivityAttributes>?
     private var endTask: Task<Void, Never>?
+    private var lastWidgetReload = Date.distantPast
+    private var lastWidgetLive = false
+    private let audio = LiveAudio()
 
     static let userScript = WKUserScript(
         source: """
@@ -29,11 +33,34 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         if type == "haptic" {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
+            audio.chime()
             return
         }
         guard type == "live", let snapshot = decode(body) else { return }
         UIApplication.shared.isIdleTimerDisabled = snapshot.recording
+        share(snapshot)
         Task { await mirror(snapshot, source: body["source"] as? String ?? "fitbit") }
+    }
+
+    /// Writes the snapshot for the widgets and asks them to redraw. Reloads are
+    /// free while the app is in the foreground or has an active audio session,
+    /// which it keeps while a session records, so refresh every few seconds
+    /// then. Otherwise they count against the daily budget (roughly 40 to 70),
+    /// so space them out and always reload on connect and disconnect.
+    private func share(_ snapshot: Snapshot) {
+        if snapshot.recording && snapshot.connected { audio.start() } else { audio.stop() }
+        LiveState(bpm: snapshot.bpm, connected: snapshot.connected, status: snapshot.state,
+                  zoneName: snapshot.zoneName, zoneColor: snapshot.zoneColor, zones: snapshot.zones,
+                  recording: snapshot.recording, paused: snapshot.paused, tracked: snapshot.tracked,
+                  kcal: snapshot.kcal, rest: snapshot.rest, trace: snapshot.trace ?? [],
+                  beats: snapshot.beats ?? 0, tick: snapshot.tick ?? 0, updated: Date()).save()
+        let free = UIApplication.shared.applicationState == .active || audio.isRunning
+        let interval: TimeInterval = free ? 3 : 90
+        let edge = snapshot.connected != lastWidgetLive
+        lastWidgetLive = snapshot.connected
+        guard edge || Date().timeIntervalSince(lastWidgetReload) >= interval else { return }
+        lastWidgetReload = Date()
+        WidgetCenter.shared.reloadTimelines(ofKind: LiveState.widgetKind)
     }
 
     private struct Snapshot: Decodable {
@@ -48,6 +75,9 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         var tracked: Double
         var kcal: Double?
         var rest: PulseActivityAttributes.RestInfo?
+        var trace: [Int]?
+        var beats: Double?
+        var tick: Int?
     }
 
     private func decode(_ body: [String: Any]) -> Snapshot? {
@@ -61,7 +91,8 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         let content = PulseActivityAttributes.ContentState(
             bpm: snapshot.bpm, state: snapshot.state, zoneName: snapshot.zoneName, zoneColor: snapshot.zoneColor,
             zones: snapshot.zones, recording: snapshot.recording, paused: snapshot.paused,
-            tracked: snapshot.tracked, kcal: snapshot.kcal, rest: snapshot.rest, updated: Date())
+            tracked: snapshot.tracked, kcal: snapshot.kcal, rest: snapshot.rest,
+            trace: snapshot.trace ?? [], beats: snapshot.beats ?? 0, tick: snapshot.tick ?? 0, updated: Date())
         guard snapshot.connected else {
             await endActivity(with: content)
             return

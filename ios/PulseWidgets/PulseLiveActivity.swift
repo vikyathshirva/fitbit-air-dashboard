@@ -45,8 +45,18 @@ struct PulseLiveActivity: Widget {
 
 private struct LockScreenView: View {
     let state: PulseActivityAttributes.ContentState
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
 
     var body: some View {
+        if showsBackground {
+            lockScreen
+        } else {
+            // StandBy: the system drops the background and scales the view up.
+            StandByView(state: state)
+        }
+    }
+
+    private var lockScreen: some View {
         ZStack {
             LinearGradient(colors: [Color(hex: state.zoneColor).opacity(0.55), Color(hex: state.zoneColor).opacity(0.12)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -81,15 +91,54 @@ private struct LockScreenView: View {
         .foregroundStyle(.white)
     }
 
-    private var status: String {
-        if state.recording { return state.paused ? "Paused" : "Recording" }
-        return state.state
+    private var status: String { state.status }
+}
+
+/// Nightstand layout: a monitor strip across the width with the BPM beneath.
+/// In Night Mode the system dims and tints everything red, so the trace is
+/// drawn white and takes the tint; otherwise the glow follows the zone color.
+private struct StandByView: View {
+    let state: PulseActivityAttributes.ContentState
+    @Environment(\.isLuminanceReduced) private var dimmed
+
+    private var accent: Color { dimmed ? .white : Color(hex: state.zoneColor) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: "waveform.path.ecg")
+                Text("Pulse").font(.caption.weight(.semibold))
+                Spacer()
+                Text(state.status).font(.caption.weight(.semibold)).opacity(0.75)
+            }
+            MonitorTrace(trace: state.trace, beats: state.beats, tick: state.tick, window: 5, line: .white, glow: accent)
+                .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(state.bpm.map(String.init) ?? "--")
+                    .font(.system(size: 52, weight: .bold, design: .rounded)).monospacedDigit()
+                    .contentTransition(.numericText())
+                Text("bpm").font(.subheadline).opacity(0.8)
+                if !state.zoneName.isEmpty {
+                    Text(state.zoneName.uppercased()).font(.caption.weight(.bold)).foregroundStyle(accent)
+                }
+                if let rest = state.rest { RestPill(rest: rest) }
+                Spacer()
+                if state.recording {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(PulseFormat.duration(state.tracked)).font(.title2.weight(.semibold).monospacedDigit())
+                        if let kcal = state.kcal { Text("\(Int(kcal.rounded())) kcal").font(.caption).opacity(0.8) }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .foregroundStyle(.white)
     }
 }
 
 /// Small ring plus a word beside the BPM: amber filling as heart rate comes
 /// down to the rest target, green when ready, red during a set.
-private struct RestPill: View {
+struct RestPill: View {
     let rest: PulseActivityAttributes.RestInfo
 
     private var color: Color {
@@ -121,7 +170,7 @@ private struct RestPill: View {
 }
 
 /// Time in each zone, each chip on its own color. Only shown once a session has begun.
-private struct ZoneRow: View {
+struct ZoneRow: View {
     let zones: [ZoneSlice]
     let paused: Bool
 

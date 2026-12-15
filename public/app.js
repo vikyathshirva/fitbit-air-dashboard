@@ -325,7 +325,11 @@ function restProgress(info) {
 }
 
 function readyCue() {
-  nativeLive?.post({ type: 'haptic', kind: 'ready' });
+  if (nativeLive) {
+    // The app vibrates and plays the chime itself, including from the Lock Screen.
+    nativeLive.post({ type: 'haptic', kind: 'ready' });
+    return;
+  }
   if (!audio) return;
   try {
     const oscillator = audio.createOscillator();
@@ -602,8 +606,26 @@ pause.addEventListener('click', togglePause);
 // ---- Live snapshot for the native app: screen wake lock and the Live Activity ----
 const nativeLive = window.pulseLive ?? null;
 let lastLivePost = -Infinity;
+// One BPM per second for the last minute, 0 where there was no reading, plus
+// the beat count at the newest entry: the Lock Screen and StandBy trace is
+// redrawn from these with every update so its sweep stays aligned.
+const traceSeconds = 60;
+const liveTrace = [];
+let liveBeats = 0;
+let liveTick = 0;
+let lastTracePush = -Infinity;
+function pushLiveTrace(now) {
+  if (now - lastTracePush < 1) return;
+  lastTracePush = now;
+  const value = state === 'live' && bpm ? Math.round(bpm) : 0;
+  liveTrace.push(value);
+  if (liveTrace.length > traceSeconds) liveTrace.shift();
+  liveBeats += value / 60;
+  liveTick += 1;
+}
 function postLive(now, force = false) {
   if (!nativeLive) return;
+  pushLiveTrace(now);
   if (!force && now - lastLivePost < 1) return;
   lastLivePost = now;
   const connected = state === 'live' || state === 'waiting' || state === 'pairing';
@@ -631,6 +653,9 @@ function postLive(now, force = false) {
     tracked: metrics.tracked,
     kcal: metrics.kcal,
     rest: restForLive(now),
+    trace: liveTrace.slice(),
+    beats: Math.round(liveBeats * 1000) / 1000,
+    tick: liveTick,
   });
 }
 

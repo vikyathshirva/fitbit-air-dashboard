@@ -14,7 +14,16 @@ struct PulseActivityAttributes: ActivityAttributes {
         var tracked: Double        // seconds with valid readings this session
         var kcal: Double?
         var rest: RestInfo?
+        var trace: [Int]           // BPM per second for the last minute, oldest first, 0 = no reading
+        var beats: Double          // beats counted up to the newest trace entry
+        var tick: Int              // trace entries so far; moves the sweep head
         var updated: Date
+
+        /// Recording, Paused, or the connection state.
+        var status: String {
+            if recording { return paused ? "Paused" : "Recording" }
+            return state
+        }
     }
 
     struct RestInfo: Codable, Hashable {

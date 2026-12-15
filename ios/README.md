@@ -2,7 +2,9 @@
 
 Open `Pulse.xcodeproj` in Xcode. Choose the **Pulse** scheme and an iPhone running iOS 17 or later. The iPhone app embeds **PulseWatch** for watchOS 10 or later.
 
-For a device build, set the same signing team on both app targets. If you need a different bundle identifier, change the project setting `PHONE_BUNDLE_ID`. The watch identifier and companion reference derive from that setting.
+For a device build, set the same signing team on both app targets. If you need a different bundle identifier, change the project setting `PHONE_BUNDLE_ID`. The watch identifier, widget identifier and companion reference derive from that setting.
+
+The app and the **PulseWidgets** extension share live data through the App Group `group.com.vikyathshirva.pulse`, which the Pulse widget needs. Register it once from Xcode: open the project, select the **Pulse** target, **Signing & Capabilities**, and let the App Groups section register the group for your team (click the refresh arrow next to it if it shows a warning), then do the same for **PulseWidgets**. Command-line builds refuse to sign until that is done. To build without the group in the meantime, pass `ENTITLEMENTS_SUFFIX=-nogroups PULSE_CONDITIONS=NO_APP_GROUP` to `xcodebuild`; the Live Activity still works and the widget is left out.
 
 ## Run and test
 

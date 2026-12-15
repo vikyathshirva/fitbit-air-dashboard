@@ -8,7 +8,7 @@ final class DashboardTests: XCTestCase {
     func testHeartRateSources() async throws {
         let dashboard = Dashboard()
         let radio = SimulatedRadio()
-        let config = dashboard.configuration(bluetooth: radio, watch: radio)
+        let config = dashboard.configuration(bluetooth: radio, watch: radio, insights: InsightsBridge(), settings: SettingsBridge(), live: LiveBridge())
         config.websiteDataStore = .nonPersistent()
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: config)
         web.navigationDelegate = dashboard

@@ -8,8 +8,11 @@ settings:
     PHONE_BUNDLE_ID: com.vikyathshirva.pulse
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: SADXFD655K
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: 1
+    ENTITLEMENTS_SUFFIX: ""
+    PULSE_CONDITIONS: ""
 
 targetTemplates:
   HealthApp:
@@ -25,10 +28,6 @@ targetTemplates:
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-    entitlements:
-      path: Config/${target_name}.entitlements
-      properties:
-        com.apple.developer.healthkit: true
 
 targets:
   Pulse:
@@ -45,12 +44,16 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(PHONE_BUNDLE_ID)
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
+        # The App Group shares live data with the widget. Build with
+        # ENTITLEMENTS_SUFFIX=-nogroups if the signing team cannot use it yet.
+        CODE_SIGN_ENTITLEMENTS: Config/Pulse$(ENTITLEMENTS_SUFFIX).entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PULSE_CONDITIONS)
     info:
       properties:
         NSBluetoothAlwaysUsageDescription: Pulse connects to your Fitbit Air to display live heart rate while you exercise.
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
-        UIBackgroundModes: [bluetooth-central]
+        UIBackgroundModes: [bluetooth-central, audio]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -82,6 +85,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PHONE_BUNDLE_ID).watchkitapp
         SKIP_INSTALL: YES
+    entitlements:
+      path: Config/PulseWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
     info:
       properties:
         WKApplication: true
@@ -98,6 +105,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(PHONE_BUNDLE_ID).widgets
         SKIP_INSTALL: YES
         INFOPLIST_KEY_CFBundleDisplayName: Pulse
+        CODE_SIGN_ENTITLEMENTS: Config/PulseWidgets$(ENTITLEMENTS_SUFFIX).entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PULSE_CONDITIONS)
     info:
       path: Config/PulseWidgets-Info.plist
       properties:
