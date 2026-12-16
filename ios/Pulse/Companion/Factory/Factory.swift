@@ -57,6 +57,7 @@ enum PromptFactory {
         \(preamble)
         rid: \(rid)
         Task: write a training plan the user can follow in the Pulse app. Respect the days per week, equipment, time per session and goal. Prescribe sets: strength sets have "reps"; timed work has "seconds" or "minutes" instead (never leave all three empty); add a "load" note and "rest_s". Use target_zone (1 easy, 2 moderate, 3 hard) for cardio and target_rpe for strength. Weekdays are 1 Monday to 7 Sunday. Keep exercise names conventional so they can be reused across weeks. Write one week unless asked for more. Explain the structure in "rationale" in one or two sentences, using the readiness and recent sessions in the context.
+        Shape, exactly: {"rid":"…","kind":"plan","name":"…","goal":"…","rationale":"…","weeks":[{"days":[{"weekday":1,"focus":"Upper push","exercises":[{"name":"Dumbbell bench press","sets":[{"reps":10,"load":"moderate","rest_s":90}],"target_rpe":8}]}]}]}
         Schema: \(Contracts.schemaText("plan"))
         """
         return assemble(system: system, context: context.json(), user: text, attachmentText: nil)

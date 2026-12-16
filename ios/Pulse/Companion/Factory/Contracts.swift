@@ -65,14 +65,108 @@ struct PlanResponse: Codable, Equatable {
         }
     }
     struct Exercise: Codable, Equatable { var name: String; var sets: [SetSpec]; var target_zone: Int?; var target_rpe: Double?; var notes: String? }
-    struct Day: Codable, Equatable { var weekday: Int; var focus: String; var exercises: [Exercise] }
-    struct Week: Codable, Equatable { var days: [Day] }
+    struct Day: Codable, Equatable {
+        var weekday: Int
+        var focus: String
+        var exercises: [Exercise]
+
+        init(weekday: Int, focus: String, exercises: [Exercise]) {
+            self.weekday = weekday
+            self.focus = focus
+            self.exercises = exercises
+        }
+
+        private enum Keys: String, CodingKey { case weekday, day, focus, title, name, exercises, movements, workouts }
+        private static let names = ["mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6, "sun": 7]
+
+        /// Accepts weekday as a number or a name, and a few alternative keys.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: Keys.self)
+            if let number = try? container.decode(Int.self, forKey: .weekday) ?? container.decode(Int.self, forKey: .day) {
+                weekday = number
+            } else if let name = (try? container.decode(String.self, forKey: .weekday)) ?? (try? container.decode(String.self, forKey: .day)),
+                      let number = Int(name) ?? Day.names[String(name.lowercased().prefix(3))] {
+                weekday = number
+            } else {
+                throw DecodingError.keyNotFound(Keys.weekday, .init(codingPath: decoder.codingPath, debugDescription: "weekday"))
+            }
+            focus = (try? container.decode(String.self, forKey: .focus)) ?? (try? container.decode(String.self, forKey: .title)) ?? (try? container.decode(String.self, forKey: .name)) ?? "Session"
+            exercises = (try? container.decode([Exercise].self, forKey: .exercises)) ?? (try? container.decode([Exercise].self, forKey: .movements)) ?? (try? container.decode([Exercise].self, forKey: .workouts)) ?? []
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: Keys.self)
+            try container.encode(weekday, forKey: .weekday)
+            try container.encode(focus, forKey: .focus)
+            try container.encode(exercises, forKey: .exercises)
+        }
+    }
+
+    struct Week: Codable, Equatable {
+        var days: [Day]
+
+        init(days: [Day]) { self.days = days }
+
+        private enum Keys: String, CodingKey { case days, sessions, workouts, week }
+
+        /// Accepts {days}, {sessions}, {workouts}, or a bare array of days.
+        init(from decoder: Decoder) throws {
+            if var unkeyed = try? decoder.unkeyedContainer() {
+                var list: [Day] = []
+                while !unkeyed.isAtEnd { list.append(try unkeyed.decode(Day.self)) }
+                days = list
+                return
+            }
+            let container = try decoder.container(keyedBy: Keys.self)
+            days = (try? container.decode([Day].self, forKey: .days)) ?? (try? container.decode([Day].self, forKey: .sessions)) ?? (try? container.decode([Day].self, forKey: .workouts)) ?? []
+            if days.isEmpty { throw DecodingError.keyNotFound(Keys.days, .init(codingPath: decoder.codingPath, debugDescription: "days")) }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: Keys.self)
+            try container.encode(days, forKey: .days)
+        }
+    }
+
     var rid: String
     var kind: String
     var name: String
     var goal: String
     var rationale: String?
     var weeks: [Week]
+
+    private enum Keys: String, CodingKey { case rid, kind, name, goal, rationale, weeks, days, plan }
+
+    init(rid: String, kind: String, name: String, goal: String, rationale: String?, weeks: [Week]) {
+        self.rid = rid; self.kind = kind; self.name = name; self.goal = goal; self.rationale = rationale; self.weeks = weeks
+    }
+
+    /// Accepts a top-level "days" (one week) as well as "weeks".
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: Keys.self)
+        rid = (try? container.decode(String.self, forKey: .rid)) ?? ""
+        kind = (try? container.decode(String.self, forKey: .kind)) ?? "plan"
+        name = (try? container.decode(String.self, forKey: .name)) ?? "Plan"
+        goal = (try? container.decode(String.self, forKey: .goal)) ?? ""
+        rationale = try? container.decode(String.self, forKey: .rationale)
+        if let weeks = try? container.decode([Week].self, forKey: .weeks), !weeks.isEmpty {
+            self.weeks = weeks
+        } else if let days = try? container.decode([Day].self, forKey: .days), !days.isEmpty {
+            weeks = [Week(days: days)]
+        } else {
+            throw DecodingError.keyNotFound(Keys.weeks, .init(codingPath: decoder.codingPath, debugDescription: "weeks[].days"))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: Keys.self)
+        try container.encode(rid, forKey: .rid)
+        try container.encode(kind, forKey: .kind)
+        try container.encode(name, forKey: .name)
+        try container.encode(goal, forKey: .goal)
+        try container.encodeIfPresent(rationale, forKey: .rationale)
+        try container.encode(weeks, forKey: .weeks)
+    }
 }
 
 struct PlanAdjustResponse: Codable, Equatable {

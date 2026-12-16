@@ -37,6 +37,17 @@ final class CompanionTests: XCTestCase {
         }
     }
 
+    func testPlanDecoderToleratesVariations() throws {
+        let loose = #"{"rid":"x","kind":"plan","name":"P","goal":"g","weeks":[[{"day":"Monday","title":"Push","exercises":[{"name":"Press","sets":[{"reps":10}]}]},{"weekday":"3","focus":"Pull","movements":[{"name":"Row","sets":[{"seconds":40}]}]}]]}"#
+        let plan = try PromptFactory.decode(loose, as: PlanResponse.self)
+        XCTAssertEqual(plan.weeks.count, 1)
+        XCTAssertEqual(plan.weeks[0].days.map(\.weekday), [1, 3])
+        XCTAssertEqual(plan.weeks[0].days[1].exercises.first?.sets.first?.label, "40s")
+        let topLevel = #"{"rid":"x","kind":"plan","name":"P","goal":"g","days":[{"weekday":2,"focus":"Legs","exercises":[]}]}"#
+        XCTAssertEqual(try PromptFactory.decode(topLevel, as: PlanResponse.self).weeks[0].days[0].focus, "Legs")
+        XCTAssertThrowsError(try PromptFactory.decode(#"{"rid":"x","kind":"plan","name":"P","goal":"g"}"#, as: PlanResponse.self))
+    }
+
     func testBounds() {
         var item = FoodLogResponse.Item(name: "Apple", portion: "1", portion_g: 180, kcal: 95, protein_g: 0.5, carbs_g: 25, fat_g: 0.3, confidence: .high)
         XCTAssertFalse(item.needsCheck)

@@ -222,7 +222,7 @@ struct PlanCreateView: View {
             result = plan
             usage = ChatEntryView.caption(ChatEntry.Usage(inputTokens: spent.inputTokens, outputTokens: spent.outputTokens, costUSD: spent.costUSD, seconds: 0))
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.localizedDescription + " The raw reply is in the request log under the Food tab's settings."
         }
     }
 }
