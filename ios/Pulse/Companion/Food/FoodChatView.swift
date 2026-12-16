@@ -69,12 +69,6 @@ struct FoodChatView: View {
             .sheet(isPresented: $showSettings) { CompanionSettingsView() }
             .sheet(isPresented: $showCamera) { CameraPicker { image in attachments.append(.image(image, name: "Camera")) } }
             .photosPicker(isPresented: $showPhotos, selection: $photoItem, matching: .images)
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { focused = false }
-                }
-            }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf]) { result in
                 if case .success(let url) = result {
                     let copy = FileManager.default.temporaryDirectory.appendingPathComponent(url.lastPathComponent)

@@ -105,7 +105,9 @@ final class PlanEditorTests: XCTestCase {
         let squat = outcome.plan.weeks[0].days[1].exercises[0]
         XCTAssertEqual(squat.sets.count, 2)
         XCTAssertEqual(squat.sets[0].rest_s, 120)
-        XCTAssertEqual(outcome.plan.weeks[0].days[0].exercises[1].sets.map(\.reps), [8, 8, 8])
+        XCTAssertEqual(outcome.plan.weeks[0].days[0].exercises[1].sets.map { $0.reps ?? 0 }, [8, 8, 8])
+        let timed = try JSONDecoder().decode(PlanResponse.SetSpec.self, from: Data(#"{"seconds":45,"rest_s":30}"#.utf8))
+        XCTAssertEqual(timed.label, "45s")
         XCTAssertEqual(outcome.plan.weeks[0].days[0].exercises.last?.name, "Plank")
         XCTAssertEqual(plan.weeks[0].days[1].exercises[0].sets.count, 3, "original untouched")
     }

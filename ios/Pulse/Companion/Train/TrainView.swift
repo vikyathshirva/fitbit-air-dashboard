@@ -107,7 +107,7 @@ struct TrainView: View {
     }
 
     private func prescription(_ exercise: PlanResponse.Exercise) -> String {
-        let reps = exercise.sets.map { $0.seconds.map { "\($0)s" } ?? "\($0.reps)" }
+        let reps = exercise.sets.map(\.label)
         var text = "\(exercise.sets.count) × " + (Set(reps).count == 1 ? reps[0] : reps.joined(separator: "/"))
         if let load = exercise.sets.first?.load { text += " · \(load)" }
         if let rest = exercise.sets.first?.rest_s { text += " · rest \(rest)s" }
@@ -191,7 +191,7 @@ struct PlanCreateView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][max(0, min(6, day.weekday - 1))] + " · " + day.focus).font(.subheadline.weight(.semibold))
                                 ForEach(day.exercises, id: \.name) { exercise in
-                                    Text("\(exercise.name) · \(exercise.sets.count) × \(exercise.sets.first?.reps ?? 0)").font(.caption).foregroundStyle(.secondary)
+                                    Text("\(exercise.name) · \(exercise.sets.count) × \(exercise.sets.first?.label ?? "—")").font(.caption).foregroundStyle(.secondary)
                                 }
                             }
                         }

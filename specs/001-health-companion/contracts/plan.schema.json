@@ -2,47 +2,147 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PlanResponse",
   "type": "object",
-  "required": ["rid", "kind", "name", "goal", "weeks"],
+  "required": [
+    "rid",
+    "kind",
+    "name",
+    "goal",
+    "weeks"
+  ],
   "additionalProperties": false,
   "properties": {
-    "rid": { "type": "string" },
-    "kind": { "const": "plan" },
-    "name": { "type": "string", "maxLength": 60 },
-    "goal": { "type": "string", "maxLength": 200 },
-    "rationale": { "type": "string", "maxLength": 400 },
+    "rid": {
+      "type": "string"
+    },
+    "kind": {
+      "const": "plan"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "goal": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "rationale": {
+      "type": "string",
+      "maxLength": 400
+    },
     "weeks": {
-      "type": "array", "minItems": 1, "maxItems": 12,
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
       "items": {
-        "type": "object", "required": ["days"], "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "days"
+        ],
+        "additionalProperties": false,
         "properties": {
           "days": {
-            "type": "array", "minItems": 1, "maxItems": 7,
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
             "items": {
-              "type": "object", "required": ["weekday", "focus", "exercises"], "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "weekday",
+                "focus",
+                "exercises"
+              ],
+              "additionalProperties": false,
               "properties": {
-                "weekday": { "type": "integer", "minimum": 1, "maximum": 7 },
-                "focus": { "type": "string", "maxLength": 60 },
+                "weekday": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "focus": {
+                  "type": "string",
+                  "maxLength": 60
+                },
                 "exercises": {
-                  "type": "array", "minItems": 1, "maxItems": 15,
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 15,
                   "items": {
-                    "type": "object", "required": ["name", "sets"], "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "sets"
+                    ],
+                    "additionalProperties": false,
                     "properties": {
-                      "name": { "type": "string", "maxLength": 60 },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
                       "sets": {
-                        "type": "array", "minItems": 1, "maxItems": 10,
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 10,
                         "items": {
-                          "type": "object", "required": ["reps"], "additionalProperties": false,
+                          "type": "object",
+                          "required": [],
+                          "additionalProperties": false,
                           "properties": {
-                            "reps": { "type": "integer", "minimum": 1, "maximum": 100 },
-                            "seconds": { "type": ["integer", "null"], "minimum": 5, "maximum": 3600 },
-                            "load": { "type": "string", "maxLength": 40 },
-                            "rest_s": { "type": "integer", "minimum": 0, "maximum": 600 }
+                            "reps": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            "seconds": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 5,
+                              "maximum": 3600
+                            },
+                            "load": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "rest_s": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 600
+                            },
+                            "minutes": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "minimum": 1,
+                              "maximum": 300
+                            }
                           }
                         }
                       },
-                      "target_zone": { "type": ["integer", "null"], "minimum": 1, "maximum": 3 },
-                      "target_rpe": { "type": ["number", "null"], "minimum": 1, "maximum": 10 },
-                      "notes": { "type": "string", "maxLength": 160 }
+                      "target_zone": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 3
+                      },
+                      "target_rpe": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 10
+                      },
+                      "notes": {
+                        "type": "string",
+                        "maxLength": 160
+                      }
                     }
                   }
                 }
@@ -55,17 +155,83 @@
   },
   "examples": [
     {
-      "rid": "9a2e", "kind": "plan", "name": "Dumbbell hypertrophy · 4 days", "goal": "Hypertrophy, 4 days a week, dumbbells and a bench, 45 minutes",
+      "rid": "9a2e",
+      "kind": "plan",
+      "name": "Dumbbell hypertrophy \u00b7 4 days",
+      "goal": "Hypertrophy, 4 days a week, dumbbells and a bench, 45 minutes",
       "rationale": "Upper/lower split so each muscle is trained twice a week.",
-      "weeks": [{ "days": [
-        { "weekday": 1, "focus": "Upper push", "exercises": [
-          { "name": "Dumbbell bench press", "sets": [{ "reps": 10, "load": "moderate", "rest_s": 90 }, { "reps": 10, "rest_s": 90 }, { "reps": 8, "rest_s": 120 }], "target_rpe": 8 },
-          { "name": "Overhead press", "sets": [{ "reps": 10, "rest_s": 90 }, { "reps": 10, "rest_s": 90 }, { "reps": 10, "rest_s": 90 }] }
-        ] },
-        { "weekday": 2, "focus": "Lower", "exercises": [
-          { "name": "Goblet squat", "sets": [{ "reps": 12, "rest_s": 90 }, { "reps": 12, "rest_s": 90 }, { "reps": 12, "rest_s": 90 }], "target_zone": 2 }
-        ] }
-      ] }]
+      "weeks": [
+        {
+          "days": [
+            {
+              "weekday": 1,
+              "focus": "Upper push",
+              "exercises": [
+                {
+                  "name": "Dumbbell bench press",
+                  "sets": [
+                    {
+                      "reps": 10,
+                      "load": "moderate",
+                      "rest_s": 90
+                    },
+                    {
+                      "reps": 10,
+                      "rest_s": 90
+                    },
+                    {
+                      "reps": 8,
+                      "rest_s": 120
+                    }
+                  ],
+                  "target_rpe": 8
+                },
+                {
+                  "name": "Overhead press",
+                  "sets": [
+                    {
+                      "reps": 10,
+                      "rest_s": 90
+                    },
+                    {
+                      "reps": 10,
+                      "rest_s": 90
+                    },
+                    {
+                      "reps": 10,
+                      "rest_s": 90
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "weekday": 2,
+              "focus": "Lower",
+              "exercises": [
+                {
+                  "name": "Goblet squat",
+                  "sets": [
+                    {
+                      "reps": 12,
+                      "rest_s": 90
+                    },
+                    {
+                      "reps": 12,
+                      "rest_s": 90
+                    },
+                    {
+                      "reps": 12,
+                      "rest_s": 90
+                    }
+                  ],
+                  "target_zone": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

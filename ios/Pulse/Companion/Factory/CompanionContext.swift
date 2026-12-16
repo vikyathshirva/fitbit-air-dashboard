@@ -64,7 +64,7 @@ struct CompanionContext {
         if let plan {
             var summary: [String: Any] = ["name": plan.name, "goal": plan.goal, "weeks": plan.weeks.count,
                                           "days_per_week": plan.weeks.first?.days.count ?? 0]
-            if let routine { summary["today"] = routine.focus + ": " + routine.exercises.map { "\($0.name) \($0.sets.count)×\($0.sets.first?.reps ?? 0)" }.joined(separator: ", ") }
+            if let routine { summary["today"] = routine.focus + ": " + routine.exercises.map { "\($0.name) \($0.sets.count)×\($0.sets.first?.label ?? "")" }.joined(separator: ", ") }
             object["plan"] = summary
         }
         if !recentTurns.isEmpty { object["recent_conversation"] = recentTurns }

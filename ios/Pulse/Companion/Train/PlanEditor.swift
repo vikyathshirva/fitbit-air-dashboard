@@ -68,7 +68,7 @@ enum PlanEditor {
                         }
                     }
                 }
-                if sets.isEmpty { sets = [PlanResponse.SetSpec(reps: 10, rest_s: 90), PlanResponse.SetSpec(reps: 10, rest_s: 90), PlanResponse.SetSpec(reps: 10, rest_s: 90)] }
+                if sets.isEmpty { sets = Array(repeating: PlanResponse.SetSpec(reps: 10, rest_s: 90), count: 3) }
                 plan.weeks[weekIndex].days[dayIndex].exercises.append(PlanResponse.Exercise(name: name, sets: sets))
                 applied.append("added \(name)")
             case "move-day":

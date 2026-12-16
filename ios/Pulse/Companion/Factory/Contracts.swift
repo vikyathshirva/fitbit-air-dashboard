@@ -49,7 +49,21 @@ struct AnswerResponse: Codable, Equatable {
 }
 
 struct PlanResponse: Codable, Equatable {
-    struct SetSpec: Codable, Equatable { var reps: Int; var seconds: Int?; var load: String?; var rest_s: Int? }
+    struct SetSpec: Codable, Equatable {
+        var reps: Int?
+        var seconds: Int?
+        var minutes: Double?
+        var load: String?
+        var rest_s: Int?
+
+        /// "10", "45s" or "20 min".
+        var label: String {
+            if let reps { return "\(reps)" }
+            if let seconds { return "\(seconds)s" }
+            if let minutes { return minutes == minutes.rounded() ? "\(Int(minutes)) min" : String(format: "%.1f min", minutes) }
+            return "—"
+        }
+    }
     struct Exercise: Codable, Equatable { var name: String; var sets: [SetSpec]; var target_zone: Int?; var target_rpe: Double?; var notes: String? }
     struct Day: Codable, Equatable { var weekday: Int; var focus: String; var exercises: [Exercise] }
     struct Week: Codable, Equatable { var days: [Day] }
