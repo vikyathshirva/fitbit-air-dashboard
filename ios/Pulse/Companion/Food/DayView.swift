@@ -160,6 +160,7 @@ struct DayView: View {
                 NavigationLink { TrendDetailView(config: Trends.macro("carbs", store: store)) } label: { macroRow("Carbs", balance.carbs, range: balance.target.map { ($0 * 0.45 / 4, $0 * 0.6 / 4) }, color: Color(hex: "#45e7a4")) }
                 NavigationLink { TrendDetailView(config: Trends.macro("fat", store: store)) } label: { macroRow("Fat", balance.fat, range: balance.target.map { ($0 * 0.25 / 9, $0 * 0.35 / 9) }, color: Color(hex: "#ffb73e")) }
             }
+            .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 10) {
                 HStack { Text("Logged food").font(.headline); Spacer(); Text("Total \(Int(balance.intake.rounded())) kcal").foregroundStyle(.secondary).font(.subheadline) }
                 ForEach(kinds, id: \.0) { kind, symbol in
@@ -232,7 +233,8 @@ struct DayView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(title).font(.subheadline.weight(.semibold))
-                Text("· \(Int(value.rounded())) g" + (range.map { " of \(Int($0.0.rounded()))–\(Int($0.1.rounded()))" } ?? "")).font(.subheadline).foregroundStyle(.secondary)
+                Text("\(Int(value.rounded())) g").font(.subheadline.weight(.semibold).monospacedDigit())
+                if let range { Text("ideal \(Int(range.0.rounded()))–\(Int(range.1.rounded())) g").font(.subheadline.monospacedDigit()).foregroundStyle(.white.opacity(0.75)) }
                 Spacer()
                 if let status { Text(status.0).font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 4).background(status.1.opacity(0.25), in: Capsule()).foregroundStyle(status.1) }
             }
