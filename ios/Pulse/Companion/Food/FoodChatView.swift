@@ -7,6 +7,9 @@ import UIKit
 struct FoodChatView: View {
     var asSheet = false
     var overview: AnyView? = nil
+    /// Start with a clean screen each time; earlier days stay a tap away.
+    var freshStart = false
+    @State private var cutoff: Date?
     @EnvironmentObject private var store: FoodStore
     @EnvironmentObject private var session: CompanionSession
     @Environment(\.dismiss) private var dismiss
@@ -29,9 +32,15 @@ struct FoodChatView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 10) {
                             if let overview { overview.padding(.bottom, 6) }
-                            if session.entries.isEmpty { intro }
-                            ForEach(session.entries) { entry in
-                                if session.startsDay(entry) {
+                            if cutoff != nil, session.entries.contains(where: { $0.at < cutoff! }) {
+                                Button { cutoff = nil } label: {
+                                    Label("Show earlier conversation", systemImage: "chevron.up").font(.caption.weight(.semibold))
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            if visibleEntries.isEmpty { intro }
+                            ForEach(visibleEntries) { entry in
+                                if session.startsDay(entry) || entry.id == visibleEntries.first?.id {
                                     Text(dayLabel(entry.at)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                         .frame(maxWidth: .infinity).padding(.top, 8)
                                 }
@@ -47,7 +56,8 @@ struct FoodChatView: View {
                         if let last = session.entries.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
                     .onChange(of: jumpTo) { _, id in
-                        if let id { withAnimation { proxy.scrollTo(id, anchor: .top) }; jumpTo = nil }
+                        guard let id else { return }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { withAnimation { proxy.scrollTo(id, anchor: .top) }; jumpTo = nil }
                     }
                 }
                 composer
@@ -64,7 +74,7 @@ struct FoodChatView: View {
                         if !session.days.isEmpty {
                             Menu {
                                 ForEach(session.days, id: \.first) { day in
-                                    Button { jumpTo = day.first } label: {
+                                    Button { cutoff = nil; jumpTo = day.first } label: {
                                         Text(dayLabel(day.date) + " · \(day.count)")
                                     }
                                 }
@@ -77,6 +87,7 @@ struct FoodChatView: View {
                 }
             }
             .onAppear {
+                if freshStart { cutoff = Date() }
                 if session.scope == .coach, let draft = router.coachDraft { text = draft; router.coachDraft = nil; focused = true }
                 #if targetEnvironment(simulator)
                 let arguments = ProcessInfo.processInfo.arguments
@@ -110,6 +121,11 @@ struct FoodChatView: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private var visibleEntries: [ChatEntry] {
+        guard let cutoff else { return session.entries }
+        return session.entries.filter { $0.at >= cutoff }
     }
 
     private func dayLabel(_ date: Date) -> String {

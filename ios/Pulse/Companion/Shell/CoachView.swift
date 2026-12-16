@@ -7,12 +7,13 @@ struct CoachView: View {
     @EnvironmentObject private var plans: PlanStore
     @EnvironmentObject private var store: FoodStore
     @EnvironmentObject private var router: AppRouter
-    @State private var showOverview = true
+    @State private var visit = 0
 
     var body: some View {
-        FoodChatView(asSheet: false, overview: AnyView(overview))
+        FoodChatView(asSheet: false, overview: AnyView(overview), freshStart: true)
+            .id(router.tab == 4 ? visit : visit)
             .environmentObject(coach.session)
-            .onChange(of: router.coachDraft) { _, draft in if draft != nil { showOverview = false } }
+            .onChange(of: router.tab) { _, tab in if tab == 4 { visit += 1 } }
     }
 
     private var overview: some View {
