@@ -88,6 +88,14 @@ struct WebMonitor: UIViewRepresentable {
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.scrollView.isScrollEnabled = false
+        // No pinch, double-tap zoom, bounce or long-press callouts: it should feel native.
+        web.scrollView.bouncesZoom = false
+        web.scrollView.bounces = false
+        web.scrollView.minimumZoomScale = 1
+        web.scrollView.maximumZoomScale = 1
+        web.scrollView.pinchGestureRecognizer?.isEnabled = false
+        web.allowsLinkPreview = false
+        for recognizer in web.scrollView.gestureRecognizers ?? [] where recognizer is UIPinchGestureRecognizer { recognizer.isEnabled = false }
         web.isOpaque = false
         web.backgroundColor = .black
         bridge.webView = web
@@ -132,6 +140,24 @@ final class Dashboard: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
         content.addUserScript(SettingsBridge.userScript)
         content.add(live, name: "pulseLive")
         content.addUserScript(LiveBridge.userScript)
+        content.addUserScript(WKUserScript(source: """
+            (() => {
+              const meta = document.querySelector('meta[name=viewport]') || document.createElement('meta');
+              meta.name = 'viewport';
+              meta.content = 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
+              if (!meta.parentNode) document.head.appendChild(meta);
+              const style = document.createElement('style');
+              style.textContent = 'html,body{touch-action:manipulation;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}input,textarea{-webkit-user-select:text}';
+              document.head.appendChild(style);
+              let lastTouch = 0;
+              document.addEventListener('touchend', (event) => {
+                const now = Date.now();
+                if (now - lastTouch < 350 && !event.target.closest('button,input,select,a,label,summary')) event.preventDefault();
+                lastTouch = now;
+              }, { passive: false });
+              document.addEventListener('gesturestart', (event) => event.preventDefault(), { passive: false });
+            })();
+            """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         config.setURLSchemeHandler(self, forURLScheme: "pulse")
         return config
     }
