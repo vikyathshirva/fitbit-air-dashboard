@@ -24,6 +24,7 @@ final class SettingsBridge: NSObject, ObservableObject, WKScriptMessageHandler {
           const call = (name, value) => bridge.handlers[name] ? bridge.handlers[name](value) ?? '' : 'Pulse is still loading.';
           window.__pulseSettings = {
             saveProfile(profile) { return call('saveProfile', profile); },
+            updateProfile(values) { return call('updateProfile', values); },
             clearProfile() { return call('clearProfile'); },
             saveZones(starts) { return call('saveZones', starts); },
           };

@@ -61,9 +61,12 @@ struct SettingsProposal: Codable, Equatable {
     var protein_g_per_kg: Double?
     var activity_factor: Double?
     var sleep_need_hours: Double?
+    var rest_mode: String?
+    var rest_cap_s: Int?
+    var rest_target_bpm: Int?
     var reason: String?
 
-    var isEmpty: Bool { goal_text == nil && goal_kind == nil && deadline == nil && target_weight_kg == nil && kcal_offset == nil && protein_g_per_kg == nil && activity_factor == nil && sleep_need_hours == nil }
+    var isEmpty: Bool { goal_text == nil && goal_kind == nil && deadline == nil && target_weight_kg == nil && kcal_offset == nil && protein_g_per_kg == nil && activity_factor == nil && sleep_need_hours == nil && rest_mode == nil && rest_cap_s == nil && rest_target_bpm == nil }
 
     var lines: [String] {
         var out: [String] = []
@@ -75,6 +78,9 @@ struct SettingsProposal: Codable, Equatable {
         if let protein_g_per_kg { out.append(String(format: "Protein: %.1f g/kg", protein_g_per_kg)) }
         if let activity_factor { out.append(String(format: "Activity factor: %.1f", activity_factor)) }
         if let sleep_need_hours { out.append(String(format: "Sleep need: %.1f h", sleep_need_hours)) }
+        if let rest_mode { out.append("Rest timer: " + rest_mode) }
+        if let rest_cap_s { out.append("Longest rest: \(rest_cap_s) s") }
+        if let rest_target_bpm { out.append("Rest target: \(rest_target_bpm) bpm") }
         return out
     }
 }

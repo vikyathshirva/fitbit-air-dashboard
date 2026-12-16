@@ -13,6 +13,8 @@ struct PulseApp: App {
 
 struct MonitorView: View {
     @EnvironmentObject private var health: HealthStore
+    @EnvironmentObject private var coach: CoachSession
+    @EnvironmentObject private var foodSession: CompanionSession
     @StateObject private var bluetooth = HeartRateBridge()
     @StateObject private var watch = WatchBridge()
     @StateObject private var insights = InsightsBridge()
@@ -23,6 +25,11 @@ struct MonitorView: View {
         WebMonitor(bridge: bluetooth, watch: watch, insights: insights, settings: settings, live: live)
             .ignoresSafeArea(edges: [.top, .horizontal])
             .background(Color.black.ignoresSafeArea())
+            .onAppear {
+                let updater: ([String: Any]) -> Void = { values in settings.call("updateProfile", argument: values) { _ in } }
+                coach.session.webProfileUpdater = updater
+                foodSession.webProfileUpdater = updater
+            }
             .onChange(of: health.stepsToday ?? -1, initial: true) { _, steps in
                 guard steps >= 0 else { return }
                 insights.webView?.evaluateJavaScript("window.__pulseSteps && window.__pulseSteps(\(Int(steps)))")

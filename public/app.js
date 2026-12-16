@@ -664,6 +664,9 @@ function postLive(now, force = false) {
     rest: restForLive(now),
     strength,
     maximum: profile?.maximum ?? null,
+    restMode: profile?.restMode ?? 'adaptive',
+    restCap: profile?.restCap ?? 150,
+    restTarget: restTarget(profile),
     trace: liveTrace.slice(),
     beats: Math.round(liveBeats * 1000) / 1000,
     tick: liveTick,
@@ -1054,6 +1057,26 @@ if (nativeSettings) {
     return '';
   };
   nativeSettings.handlers.saveZones = (starts) => saveZones(starts);
+  // Partial update from the native coach: merge into the current profile, keep the rest.
+  nativeSettings.handlers.updateProfile = (values) => {
+    const inputs = {
+      kg: profile?.kg ?? null,
+      resting: profile?.resting ?? null,
+      maximum: profile?.maximum ?? null,
+      restTarget: profile?.restTarget ?? null,
+      restMode: profile?.restMode ?? 'adaptive',
+      restCap: profile?.restCap ?? 150,
+    };
+    for (const key of ['kg', 'resting', 'maximum', 'restTarget', 'restCap']) {
+      if (Number.isFinite(values?.[key])) inputs[key] = values[key];
+    }
+    if (values?.restMode === 'fixed' || values?.restMode === 'adaptive') inputs.restMode = values.restMode;
+    const error = profileError_(inputs);
+    if (error) return error;
+    remember.checked = true;
+    applyProfile(inputs);
+    return '';
+  };
 }
 
 function coloredItem(tag, zone) {

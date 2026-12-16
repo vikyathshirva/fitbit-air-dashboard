@@ -160,6 +160,22 @@
         "reason": {
           "type": "string",
           "maxLength": 200
+        },
+        "rest_mode": {
+          "enum": [
+            "adaptive",
+            "fixed"
+          ]
+        },
+        "rest_cap_s": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 600
+        },
+        "rest_target_bpm": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 200
         }
       }
     }

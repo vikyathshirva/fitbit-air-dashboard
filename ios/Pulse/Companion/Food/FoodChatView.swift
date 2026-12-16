@@ -320,6 +320,8 @@ struct ChatEntryView: View {
             card {
                 Label("Couldn't read that", systemImage: "exclamationmark.triangle").font(.headline).foregroundStyle(.orange)
                 Text(message).font(.subheadline).foregroundStyle(.secondary)
+                Button { Task { await session.retry(entry: entry) } } label: { Label("Retry", systemImage: "arrow.clockwise") }
+                    .font(.subheadline.weight(.semibold)).disabled(session.busy)
             }
         }
     }

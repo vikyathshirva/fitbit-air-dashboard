@@ -18,6 +18,8 @@ final class CompanionSession: ObservableObject {
     /// Set by the root once the other stores exist; the context reads them live.
     var health: HealthModel?
     var plans: PlanStore?
+    /// Set by the monitor: writes rest-timer fields into the web profile.
+    var webProfileUpdater: (([String: Any]) -> Void)?
 
     private var file: URL {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -261,9 +263,23 @@ final class CompanionSession: ObservableObject {
         }
         if let target = proposal.target_weight_kg { goal.targetWeightKg = target }
         if !goal.text.isEmpty { goal.save() }
+        var web: [String: Any] = [:]
+        if let mode = proposal.rest_mode { web["restMode"] = mode }
+        if let cap = proposal.rest_cap_s { web["restCap"] = cap }
+        if let target = proposal.rest_target_bpm { web["restTarget"] = target }
+        if !web.isEmpty { webProfileUpdater?(web) }
         entries[index].settingsApplied = true
         persist()
         health?.objectWillChange.send()
+    }
+
+    /// Sends the message before a failed reply again. Attachments are not kept, so they need re-adding.
+    func retry(entry: ChatEntry) async {
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }), index > 0, case .user(let text, _) = entries[index - 1].content else { return }
+        entries.remove(at: index)
+        entries.remove(at: index - 1)
+        persist()
+        await send(text, attachments: [])
     }
 
     func adoptPlan(entry: ChatEntry, plan: PlanResponse) {
