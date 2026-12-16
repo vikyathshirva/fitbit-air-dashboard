@@ -34,6 +34,26 @@ final class HealthWriter {
         _ = try? await store.save(sample)
     }
 
+    /// Deletes today's most recent water entries from Pulse adding up to the amount removed.
+    func removeWater(_ ml: Double) async {
+        guard HealthWriter.enabled, let type = HKQuantityType.quantityType(forIdentifier: .dietaryWater) else { return }
+        let start = Calendar.current.startOfDay(for: .now)
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [HKQuery.predicateForSamples(withStart: start, end: nil), HKQuery.predicateForObjects(from: HKSource.default())])
+        let samples: [HKQuantitySample] = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: 50, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, results, _ in
+                continuation.resume(returning: results as? [HKQuantitySample] ?? [])
+            }
+            store.execute(query)
+        }
+        var remaining = ml
+        var toDelete: [HKQuantitySample] = []
+        for sample in samples where remaining > 0 {
+            toDelete.append(sample)
+            remaining -= sample.quantity.doubleValue(for: .literUnit(with: .milli))
+        }
+        if !toDelete.isEmpty { _ = try? await store.delete(toDelete) }
+    }
+
     func authorise() async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
         var share = Set(types.compactMap { HKQuantityType.quantityType(forIdentifier: $0.0) })

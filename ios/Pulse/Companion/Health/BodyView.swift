@@ -56,6 +56,9 @@ struct BodySection: View {
                 }
                 Spacer()
                 Text("\(Int(model.body.water(on: .now))) ml").font(.subheadline.weight(.semibold).monospacedDigit())
+                Button { model.logWater(ml: -250) } label: { Image(systemName: "minus") }
+                    .buttonStyle(.bordered).font(.caption.weight(.semibold))
+                    .disabled(model.body.water(on: .now) <= 0)
                 ForEach([250, 500], id: \.self) { amount in
                     Button("+\(amount)") { model.logWater(ml: Double(amount)) }
                         .buttonStyle(.bordered).font(.caption.weight(.semibold))

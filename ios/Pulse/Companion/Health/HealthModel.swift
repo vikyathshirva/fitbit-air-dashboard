@@ -19,10 +19,15 @@ final class HealthModel: ObservableObject {
         Task { await HealthWriter.shared.writeWeight(kg) }
     }
 
+    /// Adds or removes water; a removal takes back the most recent Health entry of that size.
     func logWater(ml: Double) {
-        body.days[Meal.dayKey(.now), default: BodyLog.Day()].waterMl += ml
+        let key = Meal.dayKey(.now)
+        let current = body.days[key]?.waterMl ?? 0
+        let next = max(0, current + ml)
+        body.days[key, default: BodyLog.Day()].waterMl = next
         body.save()
-        Task { await HealthWriter.shared.writeWater(ml) }
+        if ml > 0 { Task { await HealthWriter.shared.writeWater(ml) } }
+        else if next < current { Task { await HealthWriter.shared.removeWater(current - next) } }
     }
     @Published var checkIn: CheckIn? {
         didSet { if let data = try? JSONEncoder().encode(checkIn) { UserDefaults.standard.set(data, forKey: "companion.checkIn") } }
