@@ -33,7 +33,9 @@ struct CompanionSettingsView: View {
                     } else {
                         SecureField(Secrets.openAIKey.hasPrefix("sk-") ? "Key compiled in; paste to override" : "API key (sk-…)", text: $apiKey)
                         Picker("Model", selection: $model) {
-                            Text("GPT-6.2 Sol").tag("gpt-6.2-sol")
+                            Text("GPT-6.2 Sol · $2 / $10").tag("gpt-6.2-sol")
+                            Text("GPT-6.1 Terra · $1 / $5").tag("gpt-6.1-terra")
+                            Text("GPT-6 Luna · $0.10 / $0.50").tag("gpt-6-luna")
                             Text("GPT-5 mini").tag("gpt-5-mini")
                             Text("GPT-4.1").tag("gpt-4.1")
                             Text("GPT-4.1 mini · cheapest").tag("gpt-4.1-mini")

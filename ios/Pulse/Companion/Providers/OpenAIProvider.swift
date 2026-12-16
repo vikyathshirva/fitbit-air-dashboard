@@ -39,7 +39,8 @@ final class OpenAIProvider: AIProvider {
     static var isConfigured: Bool { key != nil }
 
     /// USD per million tokens (input, output), from the pricing page, Dec 2026.
-    static let prices: [String: (Double, Double)] = ["gpt-6.2-sol": (2.00, 10.00), "gpt-4.1-mini": (0.40, 1.60), "gpt-4.1": (2.00, 8.00), "gpt-5-mini": (0.45, 3.60)]
+    static let prices: [String: (Double, Double)] = ["gpt-6.2-sol": (2.00, 10.00), "gpt-6.1-terra": (1.00, 5.00), "gpt-6-luna": (0.10, 0.50),
+                                                     "gpt-4.1-mini": (0.40, 1.60), "gpt-4.1": (2.00, 8.00), "gpt-5-mini": (0.45, 3.60)]
 
     func send(_ request: AIRequest) async throws -> AIReply {
         guard let key = OpenAIProvider.key else { throw FactoryError.provider("Add your OpenAI API key in Settings.") }
