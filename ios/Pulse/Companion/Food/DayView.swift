@@ -89,6 +89,8 @@ struct DayView: View {
         var label: String
         var intake: Double
         var protein: Double
+        var carbs: Double
+        var fat: Double
         var loggedDays: Int
         var id: Date { start }
     }
@@ -118,7 +120,9 @@ struct DayView: View {
             default: label = start.formatted(.dateTime.month(.narrow))
             }
             return Bucket(start: start, label: label, intake: logged.reduce(0) { $0 + $1.intake } / Double(count),
-                          protein: logged.reduce(0) { $0 + $1.protein } / Double(count), loggedDays: logged.count)
+                          protein: logged.reduce(0) { $0 + $1.protein } / Double(count),
+                          carbs: logged.reduce(0) { $0 + $1.carbs } / Double(count),
+                          fat: logged.reduce(0) { $0 + $1.fat } / Double(count), loggedDays: logged.count)
         }
     }
 
@@ -260,7 +264,7 @@ struct DayView: View {
         let unit = period == 3 ? "week" : period == 4 ? "month" : "day"
         return VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
-                if weekMetric == 0 {
+                if weekMetric != 1 {
                     if let target, totalDays > 0 {
                         let delta = avgIntake - target
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -286,39 +290,47 @@ struct DayView: View {
                 }
                 Text("\(totalDays) of \(rangeDays) days logged · one bar per \(unit)").font(.caption2).foregroundStyle(.secondary)
             }
-            Chart {
-                ForEach(points) { point in
-                    if weekMetric == 0 {
+            // Calories: intake bars against the target line and, where body details exist, the burn.
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Calories").font(.headline)
+                Chart {
+                    ForEach(points) { point in
                         BarMark(x: .value("When", point.label), y: .value("kcal", point.loggedDays > 0 ? point.intake : 0))
                             .foregroundStyle(target.map { point.intake > $0 ? Color.orange : Color(hex: "#41c6ff") } ?? Color(hex: "#41c6ff"))
                             .cornerRadius(period == 2 ? 2 : 6)
-                    } else if point.loggedDays > 0 {
-                        LineMark(x: .value("When", point.label), y: .value("g", point.protein)).foregroundStyle(Color(hex: "#ffb73e"))
-                        PointMark(x: .value("When", point.label), y: .value("g", point.protein))
-                            .foregroundStyle(proteinTarget.map { abs(point.protein - $0) <= $0 * 0.15 ? Color.green : Color(hex: "#ffb73e") } ?? Color(hex: "#ffb73e"))
-                            .symbolSize(period == 2 ? 14 : 30)
+                    }
+                    if let target {
+                        RuleMark(y: .value("Target", target)).foregroundStyle(.white.opacity(0.4)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                            .annotation(position: .top, alignment: .trailing) { Text("target \(Int(target))").font(.caption2).foregroundStyle(.secondary) }
+                    }
+                    if period <= 2, store.profile.bmr != nil {
+                        ForEach(points) { point in
+                            if let burned = burnedPerDay[point.start] {
+                                LineMark(x: .value("When", point.label), y: .value("Burned", burned)).foregroundStyle(Color(hex: "#ff3547")).interpolationMethod(.monotone)
+                                    .lineStyle(StrokeStyle(lineWidth: 1.5))
+                            }
+                        }
                     }
                 }
-                if weekMetric == 0, let target {
-                    RuleMark(y: .value("Target", target)).foregroundStyle(.white.opacity(0.35)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                        .annotation(position: .top, alignment: .trailing) { Text("target").font(.caption2).foregroundStyle(.secondary) }
-                }
-                if weekMetric == 1, let proteinTarget {
-                    RectangleMark(yStart: .value("Low", proteinTarget * 0.9), yEnd: .value("High", proteinTarget * 1.2)).foregroundStyle(Color.green.opacity(0.15))
+                .chartXAxis { AxisMarks(values: .automatic(desiredCount: period == 2 ? 6 : period == 3 ? 7 : 12)) { _ in AxisValueLabel() } }
+                .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) }
+                .frame(height: 200)
+                HStack(spacing: 12) {
+                    legend(Color(hex: "#41c6ff"), "eaten"); if target != nil { legend(.white.opacity(0.5), "target") }
+                    if period <= 2, store.profile.bmr != nil { legend(Color(hex: "#ff3547"), "burned") }
                 }
             }
-            .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: period == 2 ? 6 : period == 3 ? 7 : 12)) { _ in AxisValueLabel() }
-            }
-            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) }
-            .frame(height: 200)
-            Picker("Metric", selection: $weekMetric) { Text("Intake").tag(0); Text("Protein").tag(1) }.pickerStyle(.segmented)
+            // Macros: each against its ideal band, with the deviation from the middle of the band.
+            macroChart("Protein", values: points.map { ($0, $0.protein) }, band: proteinTarget.map { ($0 * 0.9, $0 * 1.2) }, color: Color(hex: "#41c6ff"))
+            macroChart("Carbs", values: points.map { ($0, $0.carbs) }, band: target.map { ($0 * 0.45 / 4, $0 * 0.6 / 4) }, color: Color(hex: "#45e7a4"))
+            macroChart("Fat", values: points.map { ($0, $0.fat) }, band: target.map { ($0 * 0.25 / 9, $0 * 0.35 / 9) }, color: Color(hex: "#ffb73e"))
+            Picker("List", selection: $weekMetric) { Text("Calories").tag(0); Text("Protein").tag(1); Text("Carbs").tag(2); Text("Fat").tag(3) }.pickerStyle(.segmented)
             VStack(spacing: 0) {
                 ForEach(points.reversed()) { point in
                     HStack {
                         Text(rowLabel(point)).font(.subheadline)
                         Spacer()
-                        Text(point.loggedDays > 0 ? (weekMetric == 0 ? "\(Int(point.intake.rounded())) kcal" : "\(Int(point.protein.rounded())) g") : "—")
+                        Text(point.loggedDays > 0 ? listValue(point) : "—")
                             .font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(point.loggedDays > 0 ? .white : .secondary)
                     }
                     .padding(.vertical, 10)
@@ -328,6 +340,78 @@ struct DayView: View {
             .padding(.horizontal, 14)
             .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
         }
+    }
+
+    private func listValue(_ point: Bucket) -> String {
+        switch weekMetric {
+        case 1: return "\(Int(point.protein.rounded())) g"
+        case 2: return "\(Int(point.carbs.rounded())) g"
+        case 3: return "\(Int(point.fat.rounded())) g"
+        default: return "\(Int(point.intake.rounded())) kcal"
+        }
+    }
+
+    /// Burn per day for the visible range (day and week buckets only).
+    private var burnedPerDay: [Date: Double] {
+        guard period <= 2, store.profile.bmr != nil else { return [:] }
+        var out: [Date: Double] = [:]
+        for date in (0..<min(rangeDays, 91)).map({ Calendar.current.date(byAdding: .day, value: -$0, to: Calendar.current.startOfDay(for: day))! }) {
+            if let burned = store.balance(on: date).burned { out[period == 2 ? Calendar.current.date(from: Calendar.current.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date))! : date, default: 0] += burned / (period == 2 ? 7 : 1) }
+        }
+        return out
+    }
+
+    private func legend(_ color: Color, _ text: String) -> some View {
+        HStack(spacing: 4) { Circle().fill(color).frame(width: 7, height: 7); Text(text).font(.caption2).foregroundStyle(.secondary) }
+    }
+
+    /// A macro over the period against its ideal band, with the average and its deviation from the band's middle.
+    private func macroChart(_ title: String, values: [(Bucket, Double)], band: (Double, Double)?, color: Color) -> some View {
+        let logged = values.filter { $0.0.loggedDays > 0 }
+        let weight = logged.reduce(0) { $0 + Double($1.0.loggedDays) }
+        let average = weight > 0 ? logged.reduce(0) { $0 + $1.1 * Double($1.0.loggedDays) } / weight : nil
+        let middle = band.map { ($0.0 + $0.1) / 2 }
+        let deviation: Double? = (average != nil && middle != nil && middle! > 0) ? (average! - middle!) / middle! * 100 : nil
+        let inRange = average.flatMap { avg in band.map { avg >= $0.0 && avg <= $0.1 } }
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.headline)
+                Spacer()
+                if let average {
+                    Text("\(Int(average.rounded())) g avg").font(.subheadline.weight(.semibold).monospacedDigit())
+                    if let deviation {
+                        Text(String(format: "%@%.0f%% vs ideal", deviation >= 0 ? "+" : "", deviation)).font(.caption.weight(.semibold))
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background((inRange == true ? Color.green : Color.orange).opacity(0.25), in: Capsule())
+                            .foregroundStyle(inRange == true ? Color.green : Color.orange)
+                    }
+                } else {
+                    Text("No data").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            Chart {
+                if let band {
+                    RectangleMark(yStart: .value("Low", band.0), yEnd: .value("High", band.1)).foregroundStyle(color.opacity(0.14))
+                }
+                ForEach(values, id: \.0.id) { item in
+                    if item.0.loggedDays > 0 {
+                        LineMark(x: .value("When", item.0.label), y: .value("g", item.1)).foregroundStyle(color).interpolationMethod(.monotone)
+                        PointMark(x: .value("When", item.0.label), y: .value("g", item.1))
+                            .foregroundStyle(band.map { item.1 >= $0.0 && item.1 <= $0.1 ? Color.green : Color.orange } ?? color)
+                            .symbolSize(period == 2 ? 14 : 28)
+                    }
+                }
+                if let middle {
+                    RuleMark(y: .value("Ideal", middle)).foregroundStyle(color.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                }
+            }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: period == 2 ? 6 : period == 3 ? 7 : 12)) { _ in AxisValueLabel() } }
+            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) }
+            .frame(height: 120)
+            if band == nil { Text("Add body details for the ideal range.").font(.caption2).foregroundStyle(.secondary) }
+        }
+        .padding(12)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func rowLabel(_ point: Bucket) -> String {
