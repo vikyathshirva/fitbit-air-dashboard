@@ -1501,6 +1501,13 @@ try {
   selectSource('fitbit');
 }
 renderSessionButton();
-// The native companion keeps a copy of the history for its day balance.
+// The native companion keeps a copy of the history for its day balance, and
+// shows today's steps from Apple Health in the header when it has them.
 nativeInsights?.post({ type: 'history', history: historyForNative() });
+window.__pulseSteps = (count) => {
+  const field = document.getElementById('steps');
+  if (!field) return;
+  field.textContent = Number(count).toLocaleString() + ' steps';
+  field.hidden = !(count > 0);
+};
 requestAnimationFrame(animate);

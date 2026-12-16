@@ -61,6 +61,7 @@ final class InsightsBridge: NSObject, ObservableObject, WKScriptMessageHandler {
     private func cacheHistory(_ value: Any?) {
         guard let value, JSONSerialization.isValidJSONObject(value), let data = try? JSONSerialization.data(withJSONObject: value) else { return }
         UserDefaults.standard.set(data, forKey: "companion.history")
+        NotificationCenter.default.post(name: .companionHistoryChanged, object: nil)
     }
 
     func send(_ action: String) {

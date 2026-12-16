@@ -59,7 +59,7 @@ enum PromptFactory {
         let system = """
         \(preamble)
         rid: \(rid)
-        Task: turn what the user ate into food items with portions and nutrition. One item per food. Infer sensible portions from the words ("a bowl", "large"), local cuisine and the context. If text was extracted from a label, use its printed values per serving and multiply by the servings eaten. Put foods you cannot identify in "unresolved". If one short question would fix a big uncertainty (for example the size of a pizza), put it in "question", otherwise null.
+        Task: turn what the user ate into food items with portions and nutrition. One item per food. Infer sensible portions from the words ("a bowl", "large"), local cuisine and the context. If text was extracted from a label, use its printed values per serving and multiply by the servings eaten. Put foods you cannot identify in "unresolved". If one short question would fix a big uncertainty (for example the size of a pizza), put it in "question", otherwise null. In "reply" write one friendly sentence (under 200 characters) that reacts to the meal using the context: how it sits against today's target and protein, or a tip. No greetings.
         Schema: \(Contracts.schemaText("food-log"))
         """
         return assemble(system: system, context: context.json(), user: text, attachmentText: attachmentText)
@@ -93,9 +93,10 @@ enum PromptFactory {
         let lower = text.lowercased()
         let medical = ["diagnos", "symptom", "medication", "dose", "mg of", "prescri", "chest pain", "diabet", "blood pressure", "insulin", "pill"]
         if medical.contains(where: lower.contains) { return .other }
-        let question = ["?", "should i", "how much", "how many", "is it ok", "can i", "what is", "why"]
-        let food = ["ate", "had ", "eat", "breakfast", "lunch", "dinner", "snack", "drank", "coffee", "bowl", "plate", "cup of"]
-        if question.contains(where: lower.contains) && !food.contains(where: lower.contains) { return .question }
+        let question = ["?", "should i", "how much", "how many", "is it ok", "can i", "what is", "why", "suggest", "idea", "recommend", "what should", "what can i", "options", "plan my", "help me"]
+        let logging = ["i ate", "i had", "just had", "just ate", "for breakfast", "for lunch", "for dinner", "snack:", "drank", "log ", "logged"]
+        if logging.contains(where: lower.contains) { return .food }
+        if question.contains(where: lower.contains) { return .question }
         return .food
     }
 
@@ -120,7 +121,7 @@ enum PromptFactory {
 
     /// Sends, validates, retries once, and records the exchange.
     static func request<T: Decodable>(_ prompt: String, rid: String, intent: Intent, provider: AIProvider, images: [Data] = [],
-                                      log: PromptLog, as type: T.Type) async throws -> T {
+                                      log: PromptLog, as type: T.Type) async throws -> (value: T, usage: AIReply) {
         guard prompt.utf8.count <= maxBytes || provider.acceptsLongPrompts else { throw FactoryError.tooLong(prompt.utf8.count) }
         let started = Date()
         var reply = try await provider.send(AIRequest(rid: rid, prompt: prompt, images: images))
@@ -128,7 +129,7 @@ enum PromptFactory {
         do {
             let result = try decode(reply.text, as: T.self)
             log.record(rid: rid, intent: intent, provider: provider.name, prompt: prompt, reply: spent, status: "ok", seconds: Date().timeIntervalSince(started))
-            return result
+            return (result, spent)
         } catch FactoryError.invalid(let detail) {
             reply = try await provider.send(AIRequest(rid: rid, prompt: retryPrompt(prompt, error: detail), images: images))
             spent.inputTokens += reply.inputTokens
@@ -138,7 +139,7 @@ enum PromptFactory {
             do {
                 let result = try decode(reply.text, as: T.self)
                 log.record(rid: rid, intent: intent, provider: provider.name, prompt: prompt, reply: spent, status: "ok-retry", seconds: Date().timeIntervalSince(started))
-                return result
+                return (result, spent)
             } catch {
                 log.record(rid: rid, intent: intent, provider: provider.name, prompt: prompt, reply: spent, status: "invalid", seconds: Date().timeIntervalSince(started))
                 throw error

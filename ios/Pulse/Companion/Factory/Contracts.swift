@@ -36,6 +36,7 @@ struct FoodLogResponse: Codable, Equatable {
     var items: [Item]
     var unresolved: [String]?
     var question: String?
+    var reply: String?
 }
 
 struct AnswerResponse: Codable, Equatable {

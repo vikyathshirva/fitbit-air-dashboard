@@ -22,13 +22,18 @@ struct FoodChatView: View {
             VStack(spacing: 0) {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 14) {
+                        LazyVStack(alignment: .leading, spacing: 10) {
                             if session.entries.isEmpty { intro }
                             ForEach(session.entries) { entry in
+                                if session.startsDay(entry) {
+                                    Text(dayLabel(entry.at)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity).padding(.top, 8)
+                                }
                                 ChatEntryView(entry: entry).id(entry.id)
                             }
                         }
-                        .padding(16)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 16)
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .onTapGesture { focused = false }
@@ -56,7 +61,7 @@ struct FoodChatView: View {
                 if arguments.contains("-showDay") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { showDay = true } }
                 #endif
             }
-            .sheet(isPresented: $showDay) { DayView() }
+            .sheet(isPresented: $showDay) { DayView(onLog: { kind in session.pendingKind = kind; focused = true }) }
             .sheet(isPresented: $showSettings) { CompanionSettingsView() }
             .sheet(isPresented: $showCamera) { CameraPicker { image in attachments.append(.image(image, name: "Camera")) } }
             .photosPicker(isPresented: $showPhotos, selection: $photoItem, matching: .images)
@@ -88,6 +93,12 @@ struct FoodChatView: View {
         .preferredColorScheme(.dark)
     }
 
+    private func dayLabel(_ date: Date) -> String {
+        if Calendar.current.isDateInToday(date) { return "Today" }
+        if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
+        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
     private var dayLabel: String {
         let balance = store.balance()
         if let remaining = balance.remaining { return "\(Int(remaining.rounded())) left" }
@@ -97,7 +108,7 @@ struct FoodChatView: View {
     private var intro: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What did you eat?").font(.title3.weight(.semibold))
-            Text("Type it, or add a photo of a label or menu, or a PDF. You get the items back with calories and macros to check before logging. Replies are estimates.")
+            Text("Type it, or add a photo of a label or menu, or a PDF. You get the items back with calories and macros to check before logging. You can also ask for ideas: \"what should I have for dinner to hit my protein?\" Replies are estimates.")
                 .font(.footnote).foregroundStyle(.secondary)
             Text(session.provider is ShortcutProvider
                  ? "Uses your ChatGPT subscription through the Pulse Ask shortcut. Set it up once in Settings."
@@ -109,6 +120,14 @@ struct FoodChatView: View {
 
     private var composer: some View {
         VStack(spacing: 8) {
+            if let kind = session.pendingKind {
+                HStack {
+                    Label("Logging \(kind)", systemImage: "fork.knife").font(.footnote.weight(.semibold))
+                    Spacer()
+                    Button { session.pendingKind = nil } label: { Image(systemName: "xmark.circle.fill") }.foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 16)
+            }
             if !attachments.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -133,30 +152,41 @@ struct FoodChatView: View {
                     .padding(.horizontal, 16)
                 }
             }
-            HStack(alignment: .bottom, spacing: 10) {
+            HStack(alignment: .bottom, spacing: 8) {
                 Menu {
                     Button { showPhotos = true } label: { Label("Photo library", systemImage: "photo") }
                     Button { showCamera = true } label: { Label("Camera", systemImage: "camera") }
                     Button { showFiles = true } label: { Label("PDF", systemImage: "doc") }
                 } label: {
-                    Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Color(white: 0.75))
+                    Image(systemName: "plus")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 34, height: 34)
+                        .background(Color.white.opacity(0.12), in: Circle())
+                        .foregroundStyle(Color(white: 0.85))
                 }
-                TextField("What did you eat?", text: $text, axis: .vertical)
-                    .lineLimit(1...4)
-                    .focused($focused)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
-                Button(action: send) {
-                    Image(systemName: session.busy ? "hourglass" : "arrow.up.circle.fill").font(.title2)
-                        .foregroundStyle(canSend ? Color(hex: "#ff3547") : Color(white: 0.4))
+                HStack(alignment: .bottom, spacing: 6) {
+                    TextField("What did you eat?", text: $text, axis: .vertical)
+                        .lineLimit(1...5)
+                        .focused($focused)
+                        .padding(.leading, 12).padding(.vertical, 7)
+                    Button(action: send) {
+                        Image(systemName: "arrow.up")
+                            .font(.body.weight(.bold))
+                            .frame(width: 28, height: 28)
+                            .background(canSend ? Color(hex: "#0a84ff") : Color.white.opacity(0.18), in: Circle())
+                            .foregroundStyle(.white)
+                    }
+                    .disabled(!canSend)
+                    .padding(3)
                 }
-                .disabled(!canSend)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.14), lineWidth: 1))
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 10)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
         }
         .padding(.top, 8)
-        .background(Color(white: 0.06))
+        .background(Color.black)
     }
 
     private var canSend: Bool { !session.busy && (!text.trimmingCharacters(in: .whitespaces).isEmpty || !attachments.isEmpty) }
@@ -171,9 +201,10 @@ struct FoodChatView: View {
     }
 }
 
-/// One line of the chat: what the user sent, or a typed card back.
-struct ChatEntry: Identifiable {
-    enum Content {
+/// One line of the chat: what the user sent, or a typed card back. Kept on
+/// disk so the conversation reads back by day.
+struct ChatEntry: Identifiable, Codable {
+    enum Content: Codable {
         case user(text: String, attachments: [String])
         case working(String)
         case food(FoodLogResponse, logged: Bool)
@@ -181,9 +212,13 @@ struct ChatEntry: Identifiable {
         case referral
         case failure(String)
     }
-    let id = UUID()
+    struct Usage: Codable { var inputTokens: Int; var outputTokens: Int; var costUSD: Double; var seconds: Double }
+
+    var id = UUID()
+    var at = Date()
     var content: Content
     var rid: String?
+    var usage: Usage?
 }
 
 struct ChatEntryView: View {
@@ -194,16 +229,22 @@ struct ChatEntryView: View {
         switch entry.content {
         case .user(let text, let attachments):
             HStack {
-                Spacer(minLength: 40)
+                Spacer(minLength: 60)
                 VStack(alignment: .trailing, spacing: 4) {
-                    if !text.isEmpty { Text(text) }
-                    ForEach(attachments, id: \.self) { Label($0, systemImage: "paperclip").font(.caption) }
+                    if !text.isEmpty { Text(text).font(.body) }
+                    ForEach(attachments, id: \.self) { Label($0, systemImage: "paperclip").font(.caption).opacity(0.85) }
                 }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(Color(hex: "#ff3547").opacity(0.85), in: RoundedRectangle(cornerRadius: 16))
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .background(Color(hex: "#0a84ff"), in: Bubble(tail: .right))
+                .foregroundStyle(.white)
             }
         case .working(let status):
-            HStack(spacing: 8) { ProgressView(); Text(status).font(.footnote).foregroundStyle(.secondary) }
+            HStack {
+                HStack(spacing: 8) { ProgressView().tint(.secondary); Text(status).font(.subheadline).foregroundStyle(.secondary) }
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(Color(white: 0.16), in: Bubble(tail: .left))
+                Spacer(minLength: 60)
+            }
         case .food(let response, let logged):
             FoodCard(entry: entry, response: response, logged: logged)
         case .answer(let answer):
@@ -212,6 +253,7 @@ struct ChatEntryView: View {
                 ForEach(answer.points ?? [], id: \.self) { Label($0, systemImage: "circle.fill").labelStyle(.titleOnly).font(.subheadline) }
                 if let sources = answer.sources, !sources.isEmpty { Text(sources.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
                 if let confidence = answer.confidence { Text("Confidence " + confidence.rawValue).font(.caption).foregroundStyle(.secondary) }
+                if let usage = entry.usage { Text(ChatEntryView.caption(usage)).font(.caption2).foregroundStyle(.secondary) }
             }
         case .referral:
             card {
@@ -226,11 +268,19 @@ struct ChatEntryView: View {
         }
     }
 
+    static func caption(_ usage: ChatEntry.Usage) -> String {
+        let tokens = usage.inputTokens + usage.outputTokens
+        guard tokens > 0 else { return String(format: "%.1f s", usage.seconds) }
+        return "\(tokens) tokens · " + (usage.costUSD >= 0.001 ? String(format: "$%.3f", usage.costUSD) : String(format: "%.2f¢", usage.costUSD * 100)) + String(format: " · %.1f s", usage.seconds)
+    }
+
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) { content() }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+        HStack {
+            VStack(alignment: .leading, spacing: 8) { content() }
+                .padding(14)
+                .background(Color(white: 0.16), in: Bubble(tail: .left))
+            Spacer(minLength: 40)
+        }
     }
 }
 
@@ -249,6 +299,7 @@ struct FoodCard: View {
     }
 
     private var total: Double { response.items.reduce(0) { $0 + $1.kcal } }
+    private var usageCaption: String? { entry.usage.map { ChatEntryView.caption($0) } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -283,25 +334,51 @@ struct FoodCard: View {
             if let question = response.question, !question.isEmpty {
                 Text(question).font(.footnote).foregroundStyle(.secondary)
             }
+            if let reply = response.reply, !reply.isEmpty { Text(reply).font(.subheadline).padding(.top, 2) }
             HStack {
-                Text("Estimates · tap an item to edit").font(.caption2).foregroundStyle(.secondary)
+                Text(usageCaption ?? "Estimates · tap an item to edit").font(.caption2).foregroundStyle(.secondary)
                 Spacer()
                 if logged {
                     Label("Logged", systemImage: "checkmark.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green)
                 } else {
                     Button("Log") { session.log(entry: entry, response: response) }
-                        .buttonStyle(.borderedProminent).tint(Color(hex: "#ff3547"))
+                        .buttonStyle(.borderedProminent).tint(Color(hex: "#0a84ff"))
                         .disabled(response.items.isEmpty)
                 }
             }
         }
         .padding(14)
-        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+        .background(Color(white: 0.16), in: Bubble(tail: .left))
+        .padding(.trailing, 24)
         .sheet(item: $editing) { item in
             FoodItemEditor(item: item) { updated in
                 if let index = response.items.firstIndex(where: { $0.id == item.id }) { response.items[index] = updated }
             }
         }
+    }
+}
+
+/// An iMessage-style bubble with a small tail on one side.
+struct Bubble: Shape {
+    enum Tail { case left, right }
+    var tail: Tail
+
+    func path(in rect: CGRect) -> Path {
+        let radius: CGFloat = 18
+        var path = Path(roundedRect: rect, cornerRadius: radius)
+        var tailPath = Path()
+        if tail == .right {
+            tailPath.move(to: CGPoint(x: rect.maxX - radius, y: rect.maxY))
+            tailPath.addQuadCurve(to: CGPoint(x: rect.maxX + 5, y: rect.maxY), control: CGPoint(x: rect.maxX - 2, y: rect.maxY - 1))
+            tailPath.addQuadCurve(to: CGPoint(x: rect.maxX - 2, y: rect.maxY - 10), control: CGPoint(x: rect.maxX - 1, y: rect.maxY - 4))
+        } else {
+            tailPath.move(to: CGPoint(x: rect.minX + radius, y: rect.maxY))
+            tailPath.addQuadCurve(to: CGPoint(x: rect.minX - 5, y: rect.maxY), control: CGPoint(x: rect.minX + 2, y: rect.maxY - 1))
+            tailPath.addQuadCurve(to: CGPoint(x: rect.minX + 2, y: rect.maxY - 10), control: CGPoint(x: rect.minX + 1, y: rect.maxY - 4))
+        }
+        tailPath.closeSubpath()
+        path.addPath(tailPath)
+        return path
     }
 }
 

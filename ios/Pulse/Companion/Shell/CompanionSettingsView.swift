@@ -10,6 +10,7 @@ struct CompanionSettingsView: View {
     @State private var height = ""
     @State private var age = ""
     @State private var writeHealth = HealthWriter.enabled
+    @State private var writeWorkouts = WorkoutWriter.enabled
     @State private var showLog = false
     @State private var providerChoice = UserDefaults.standard.string(forKey: "companion.provider") ?? "shortcut"
     @State private var apiKey = Keychain.read(OpenAIProvider.keyAccount) ?? ""
@@ -63,11 +64,17 @@ struct CompanionSettingsView: View {
                             HealthWriter.enabled = on
                             if on { Task { _ = await HealthWriter.shared.authorise() } }
                         }
-                } footer: { Text("Dietary energy, protein, carbohydrates, fat, fibre, sugar and sodium. Deleting a meal removes its entries.") }
+                    Toggle("Write Pulse sessions as workouts", isOn: $writeWorkouts)
+                        .onChange(of: writeWorkouts) { _, on in
+                            WorkoutWriter.enabled = on
+                            if on { Task { if await WorkoutWriter.shared.authorise() { await WorkoutWriter.shared.sync(SessionSummary.load()) } } }
+                        }
+                } footer: { Text("Meals: dietary energy, protein, carbohydrates, fat, fibre, sugar and sodium; deleting a meal removes its entries. Sessions: a workout with the heart rate curve and energy, written once each.") }
                 Section {
                     LabeledContent("Spent on the API, all time", value: String(format: "$%.3f", session.log.spentAllTime))
                     LabeledContent("Last 7 days", value: String(format: "$%.3f", session.log.spent(since: Date().addingTimeInterval(-7 * 86_400))))
                     Button("Request log") { showLog = true }
+                    Button("Clear chat history", role: .destructive) { session.clearHistory() }
                 } header: { Text("Usage").textCase(nil) } footer: { Text("Computed from the tokens OpenAI reports and its list prices; the shortcut route costs nothing.") }
             }
             .navigationTitle("Companion settings")

@@ -12,6 +12,7 @@ struct PulseApp: App {
 }
 
 struct MonitorView: View {
+    @EnvironmentObject private var health: HealthStore
     @StateObject private var bluetooth = HeartRateBridge()
     @StateObject private var watch = WatchBridge()
     @StateObject private var insights = InsightsBridge()
@@ -22,6 +23,10 @@ struct MonitorView: View {
         WebMonitor(bridge: bluetooth, watch: watch, insights: insights, settings: settings, live: live)
             .ignoresSafeArea(edges: [.top, .horizontal])
             .background(Color.black.ignoresSafeArea())
+            .onChange(of: health.stepsToday ?? -1, initial: true) { _, steps in
+                guard steps >= 0 else { return }
+                insights.webView?.evaluateJavaScript("window.__pulseSteps && window.__pulseSteps(\(Int(steps)))")
+            }
             .sheet(isPresented: $insights.isPresented, onDismiss: {
                 if insights.pendingProfile {
                     insights.pendingProfile = false

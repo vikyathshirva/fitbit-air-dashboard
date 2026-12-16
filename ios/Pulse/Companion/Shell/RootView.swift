@@ -5,7 +5,10 @@ import SwiftUI
 struct RootView: View {
     @StateObject private var store: FoodStore
     @StateObject private var session: CompanionSession
+    @StateObject private var health: HealthStore
+    @StateObject private var model: HealthModel
     @State private var tab = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -15,9 +18,12 @@ struct RootView: View {
         if arguments.contains("-fakeProvider") { provider = FakeProvider() }
         else if choice == "openai" { provider = OpenAIProvider() }
         else { provider = ShortcutProvider.shared }
+        let health = HealthStore()
         _store = StateObject(wrappedValue: store)
         _session = StateObject(wrappedValue: CompanionSession(store: store, provider: provider))
-        if arguments.contains("-companionDemo") { store.seedDemo() }
+        _health = StateObject(wrappedValue: health)
+        _model = StateObject(wrappedValue: HealthModel(health: health, food: store))
+        if arguments.contains("-companionDemo") { store.seedDemo(); health.seedDemo() }
         if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count, let value = Int(arguments[index + 1]) { _tab = State(initialValue: value) }
     }
 
@@ -29,7 +35,7 @@ struct RootView: View {
             FoodChatView()
                 .tabItem { Label("Food", systemImage: "fork.knife") }
                 .tag(1)
-            ComingSoon(title: "Health", detail: "HRV, resting heart rate, steps, sleep, training balance and the GTG score arrive in the next phase.")
+            HealthView()
                 .tabItem { Label("Health", systemImage: "heart.text.square") }
                 .tag(2)
             ComingSoon(title: "Train", detail: "Plans from a prompt, today's routine and set logging tied to your heart rate arrive in phase 4.")
@@ -38,9 +44,21 @@ struct RootView: View {
         }
         .environmentObject(store)
         .environmentObject(session)
+        .environmentObject(health)
+        .environmentObject(model)
         .tint(Color(hex: "#ff3547"))
         .onOpenURL { url in _ = ShortcutProvider.shared.handle(url) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await health.refresh(); await WorkoutWriter.shared.sync(SessionSummary.load()) } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .companionHistoryChanged)) { _ in
+            Task { await WorkoutWriter.shared.sync(SessionSummary.load()) }
+        }
     }
+}
+
+extension Notification.Name {
+    static let companionHistoryChanged = Notification.Name("companion.historyChanged")
 }
 
 struct ComingSoon: View {

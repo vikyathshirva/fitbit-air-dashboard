@@ -7,13 +7,43 @@ import SwiftUI
 final class CompanionSession: ObservableObject {
     @Published private(set) var entries: [ChatEntry] = []
     @Published private(set) var busy = false
+    /// Set from a meal slot's Log button; the next logged card takes this kind.
+    @Published var pendingKind: String?
     let log = PromptLog()
     private let store: FoodStore
     private(set) var provider: AIProvider
 
+    private static var file: URL {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent("companion-chat.json")
+    }
+
     init(store: FoodStore, provider: AIProvider) {
         self.store = store
         self.provider = provider
+        if let data = try? Data(contentsOf: CompanionSession.file), let saved = try? JSONDecoder().decode([ChatEntry].self, from: data) {
+            // Requests interrupted by a quit are shown as failures, never as still working.
+            entries = saved.map { entry in
+                if case .working = entry.content { var copy = entry; copy.content = .failure("The app closed before the reply arrived."); return copy }
+                return entry
+            }
+        }
+    }
+
+    private func persist() {
+        let recent = Array(entries.suffix(400))
+        if let data = try? JSONEncoder().encode(recent) { try? data.write(to: CompanionSession.file, options: .atomic) }
+    }
+
+    func startsDay(_ entry: ChatEntry) -> Bool {
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return false }
+        return index == 0 || !Calendar.current.isDate(entries[index - 1].at, inSameDayAs: entry.at)
+    }
+
+    func clearHistory() {
+        entries.removeAll()
+        persist()
     }
 
     func use(_ provider: AIProvider) { self.provider = provider }
@@ -31,6 +61,7 @@ final class CompanionSession: ObservableObject {
         busy = true
         defer { busy = false }
         entries.append(ChatEntry(content: .user(text: text, attachments: attachments.map(\.label))))
+        persist()
         let workingIndex = entries.count
         entries.append(ChatEntry(content: .working(attachments.isEmpty ? "Asking…" : "Reading the attachment…")))
         var attachmentText = ""
@@ -56,11 +87,13 @@ final class CompanionSession: ObservableObject {
             switch intent {
             case .question:
                 let prompt = PromptFactory.questionPrompt(rid: rid, context: context(), text: text)
-                let answer = try await PromptFactory.request(prompt, rid: rid, intent: .question, provider: provider, images: images, log: log, as: AnswerResponse.self)
+                let (answer, usage) = try await PromptFactory.request(prompt, rid: rid, intent: .question, provider: provider, images: images, log: log, as: AnswerResponse.self)
+                entries[workingIndex].usage = ChatEntry.Usage(inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUSD: usage.costUSD, seconds: Date().timeIntervalSince(entries[workingIndex].at))
                 replace(at: workingIndex, with: answer.kind == "answer" ? .answer(answer) : answer.kind == "medical-referral" ? .referral : .failure("That isn't something Pulse answers; ask about food, training, sleep or recovery."))
             default:
                 let prompt = PromptFactory.foodPrompt(rid: rid, context: context(), text: text.isEmpty ? "See the attached text." : text, attachmentText: attachmentText)
-                let response = try await PromptFactory.request(prompt, rid: rid, intent: .food, provider: provider, images: images, log: log, as: FoodLogResponse.self)
+                let (response, usage) = try await PromptFactory.request(prompt, rid: rid, intent: .food, provider: provider, images: images, log: log, as: FoodLogResponse.self)
+                entries[workingIndex].usage = ChatEntry.Usage(inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUSD: usage.costUSD, seconds: Date().timeIntervalSince(entries[workingIndex].at))
                 if response.kind == "medical-referral" { replace(at: workingIndex, with: .referral) }
                 else { replace(at: workingIndex, with: .food(response, logged: false)) }
             }
@@ -73,8 +106,12 @@ final class CompanionSession: ObservableObject {
         guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
         var sourceText = ""
         if index > 0, case .user(let text, _) = entries[index - 1].content { sourceText = text }
-        let meal = store.log(response, sourceText: sourceText, attachmentNote: nil, provider: provider.name)
+        var saved = response
+        if let pendingKind { saved.mealKind = pendingKind }
+        pendingKind = nil
+        let meal = store.log(saved, sourceText: sourceText, attachmentNote: nil, provider: provider.name)
         entries[index].content = .food(response, logged: true)
+        persist()
         Task {
             let ids = await HealthWriter.shared.write(meal)
             if !ids.isEmpty {
@@ -87,5 +124,6 @@ final class CompanionSession: ObservableObject {
     private func replace(at index: Int, with content: ChatEntry.Content) {
         guard index < entries.count else { return }
         entries[index].content = content
+        persist()
     }
 }

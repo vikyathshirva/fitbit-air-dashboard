@@ -116,8 +116,13 @@ final class FoodItemRecord {
 /// A Pulse session as cached from the web app's history (see InsightsBridge).
 struct SessionSummary: Decodable {
     var ended: Double
+    var started: Double?
     var tracked: Double?
     var kcal: Double?
+    var load: Double?
+    var mode: String?
+    var times: [Double]?
+    var series: [HistoryPoint]?
 
     static let key = "companion.history"
 

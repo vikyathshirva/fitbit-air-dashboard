@@ -2,45 +2,179 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "FoodLogResponse",
   "type": "object",
-  "required": ["rid", "kind", "items"],
+  "required": [
+    "rid",
+    "kind",
+    "items"
+  ],
   "additionalProperties": false,
   "properties": {
-    "rid": { "type": "string" },
-    "kind": { "const": "food-log" },
-    "mealKind": { "enum": ["breakfast", "lunch", "dinner", "snack", "other"] },
+    "rid": {
+      "type": "string"
+    },
+    "kind": {
+      "const": "food-log"
+    },
+    "mealKind": {
+      "enum": [
+        "breakfast",
+        "lunch",
+        "dinner",
+        "snack",
+        "other"
+      ]
+    },
     "items": {
-      "type": "array", "minItems": 0, "maxItems": 20,
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 20,
       "items": {
         "type": "object",
-        "required": ["name", "portion", "kcal", "protein_g", "carbs_g", "fat_g", "confidence"],
+        "required": [
+          "name",
+          "portion",
+          "kcal",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "confidence"
+        ],
         "additionalProperties": false,
         "properties": {
-          "name": { "type": "string", "maxLength": 80 },
-          "portion": { "type": "string", "maxLength": 40 },
-          "portion_g": { "type": ["number", "null"], "minimum": 0, "maximum": 5000 },
-          "kcal": { "type": "number", "minimum": 0, "maximum": 3000 },
-          "protein_g": { "type": "number", "minimum": 0, "maximum": 500 },
-          "carbs_g": { "type": "number", "minimum": 0, "maximum": 1000 },
-          "fat_g": { "type": "number", "minimum": 0, "maximum": 500 },
-          "fibre_g": { "type": ["number", "null"], "minimum": 0, "maximum": 200 },
-          "sugar_g": { "type": ["number", "null"], "minimum": 0, "maximum": 500 },
-          "sodium_mg": { "type": ["number", "null"], "minimum": 0, "maximum": 10000 },
-          "confidence": { "enum": ["high", "medium", "low"] },
-          "note": { "type": "string", "maxLength": 120 }
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "portion": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "portion_g": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "kcal": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3000
+          },
+          "protein_g": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "carbs_g": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "fat_g": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "fibre_g": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 200
+          },
+          "sugar_g": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 500
+          },
+          "sodium_mg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 120
+          }
         }
       }
     },
-    "unresolved": { "type": "array", "items": { "type": "string", "maxLength": 80 }, "maxItems": 10 },
-    "question": { "type": ["string", "null"], "maxLength": 160 }
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "maxItems": 10
+    },
+    "question": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 160
+    },
+    "reply": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200
+    }
   },
   "examples": [
     {
-      "rid": "3f1c", "kind": "food-log", "mealKind": "lunch",
+      "rid": "3f1c",
+      "kind": "food-log",
+      "mealKind": "lunch",
       "items": [
-        { "name": "Chicken shawarma wrap", "portion": "1 wrap", "portion_g": 320, "kcal": 610, "protein_g": 38, "carbs_g": 58, "fat_g": 24, "fibre_g": 4, "sugar_g": 5, "sodium_mg": 1200, "confidence": "medium", "note": "restaurant portion assumed" },
-        { "name": "Mango lassi", "portion": "300 ml", "portion_g": 300, "kcal": 260, "protein_g": 6, "carbs_g": 48, "fat_g": 5, "fibre_g": 1, "sugar_g": 42, "sodium_mg": 80, "confidence": "medium" }
+        {
+          "name": "Chicken shawarma wrap",
+          "portion": "1 wrap",
+          "portion_g": 320,
+          "kcal": 610,
+          "protein_g": 38,
+          "carbs_g": 58,
+          "fat_g": 24,
+          "fibre_g": 4,
+          "sugar_g": 5,
+          "sodium_mg": 1200,
+          "confidence": "medium",
+          "note": "restaurant portion assumed"
+        },
+        {
+          "name": "Mango lassi",
+          "portion": "300 ml",
+          "portion_g": 300,
+          "kcal": 260,
+          "protein_g": 6,
+          "carbs_g": 48,
+          "fat_g": 5,
+          "fibre_g": 1,
+          "sugar_g": 42,
+          "sodium_mg": 80,
+          "confidence": "medium"
+        }
       ],
-      "unresolved": [], "question": null
+      "unresolved": [],
+      "question": null,
+      "reply": "Solid lunch: 38 g protein gets you to 44 g so far. Dinner with another 40 g lands you on target."
     }
   ]
 }
