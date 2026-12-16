@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlanAdjustResponse",
+  "type": "object",
+  "required": ["rid", "kind", "edits", "summary"],
+  "additionalProperties": false,
+  "properties": {
+    "rid": { "type": "string" },
+    "kind": { "const": "plan-adjust" },
+    "summary": { "type": "string", "maxLength": 300 },
+    "edits": {
+      "type": "array", "maxItems": 30,
+      "items": {
+        "type": "object", "required": ["op", "week", "weekday"], "additionalProperties": false,
+        "properties": {
+          "op": { "enum": ["set-reps", "set-load", "set-rest", "add-set", "remove-set", "replace-exercise", "remove-exercise", "add-exercise", "move-day", "note"] },
+          "week": { "type": "integer", "minimum": 1 },
+          "weekday": { "type": "integer", "minimum": 1, "maximum": 7 },
+          "exercise": { "type": "string", "maxLength": 60 },
+          "set_index": { "type": "integer", "minimum": 1 },
+          "value": {},
+          "reason": { "type": "string", "maxLength": 160 }
+        }
+      }
+    }
+  },
+  "examples": [
+    { "rid": "c0de", "kind": "plan-adjust", "summary": "Reduced lower-day volume: rest to target drifted +38% across sets last week.",
+      "edits": [
+        { "op": "remove-set", "week": 2, "weekday": 2, "exercise": "Goblet squat", "set_index": 3, "reason": "recovery drift" },
+        { "op": "set-rest", "week": 2, "weekday": 2, "exercise": "Goblet squat", "value": 120, "reason": "rest to target averaged 110 s" }
+      ] }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AnswerResponse",
+  "type": "object",
+  "required": ["rid", "kind"],
+  "additionalProperties": false,
+  "properties": {
+    "rid": { "type": "string" },
+    "kind": { "enum": ["answer", "medical-referral", "off-topic"] },
+    "headline": { "type": "string", "maxLength": 120 },
+    "points": { "type": "array", "maxItems": 6, "items": { "type": "string", "maxLength": 200 } },
+    "confidence": { "enum": ["high", "medium", "low"] },
+    "sources": { "type": "array", "maxItems": 4, "items": { "type": "string", "maxLength": 120 } }
+  },
+  "examples": [
+    { "rid": "77ab", "kind": "answer", "headline": "A 500 kcal daily deficit is a reasonable pace for you", "points": ["About 0.5 kg a week at your weight", "Keep protein near 1.6 g/kg to protect muscle while cutting"], "confidence": "medium", "sources": ["ACSM position stand on weight loss"] },
+    { "rid": "77ac", "kind": "medical-referral" }
+  ]
+}
