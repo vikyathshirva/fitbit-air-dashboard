@@ -28,6 +28,12 @@ struct HealthView: View {
                     row("Steps", metric: .steps, unit: "", format: "%.0f")
                     row("Active energy", metric: .activeEnergy, unit: "kcal", format: "%.0f")
                 } header: { Text("Body").textCase(nil) }
+                Section {
+                    row("Blood oxygen", metric: .spo2, unit: "%", format: "%.0f", scale: 100)
+                    row("Respiratory rate", metric: .respiratoryRate, unit: "/min", format: "%.1f")
+                    row("Body temperature", metric: .bodyTemperature, unit: "°C", format: "%.1f")
+                    row("Cardio fitness", metric: .vo2Max, unit: "VO₂max", format: "%.0f")
+                } header: { Text("Vitals").textCase(nil) }
                 sleepSection
                 BodySection()
                 trainingSection
@@ -165,10 +171,10 @@ struct HealthView: View {
         }
     }
 
-    private func row(_ title: String, metric: HealthStore.Metric, unit: String, format: String) -> some View {
-        let series = health.series(metric, days: span)
+    private func row(_ title: String, metric: HealthStore.Metric, unit: String, format: String, scale: Double = 1) -> some View {
+        let series = health.series(metric, days: span).map { $0.map { $0 * scale } }
         let today = series.last ?? nil
-        let baseline = TrainingMetrics.baseline(health.series(metric))
+        let baseline = TrainingMetrics.baseline(health.series(metric).map { $0.map { $0 * scale } })
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline)

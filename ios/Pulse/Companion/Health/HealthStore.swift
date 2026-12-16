@@ -9,6 +9,7 @@ import HealthKit
 final class HealthStore: ObservableObject {
     enum Metric: String, CaseIterable, Codable {
         case steps, distance, hrv, restingHR, sleepAsleep, sleepInBed, bedtime, activeEnergy, workoutMinutes
+        case spo2, respiratoryRate, bodyTemperature, vo2Max
 
         var title: String {
             switch self {
@@ -21,6 +22,10 @@ final class HealthStore: ObservableObject {
             case .bedtime: return "Bedtime"
             case .activeEnergy: return "Active energy"
             case .workoutMinutes: return "Workouts"
+            case .spo2: return "Blood oxygen"
+            case .respiratoryRate: return "Respiratory rate"
+            case .bodyTemperature: return "Body temperature"
+            case .vo2Max: return "Cardio fitness"
             }
         }
     }
@@ -69,7 +74,8 @@ final class HealthStore: ObservableObject {
 
     private var readTypes: Set<HKObjectType> {
         var set = Set<HKObjectType>()
-        for id in [HKQuantityTypeIdentifier.stepCount, .distanceWalkingRunning, .heartRateVariabilitySDNN, .restingHeartRate, .activeEnergyBurned, .heartRate] {
+        for id in [HKQuantityTypeIdentifier.stepCount, .distanceWalkingRunning, .heartRateVariabilitySDNN, .restingHeartRate, .activeEnergyBurned, .heartRate,
+                   .oxygenSaturation, .respiratoryRate, .bodyTemperature, .vo2Max] {
             if let type = HKQuantityType.quantityType(forIdentifier: id) { set.insert(type) }
         }
         if let sleep = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) { set.insert(sleep) }
@@ -100,7 +106,11 @@ final class HealthStore: ObservableObject {
             if let source = result.source { sources[metric] = source }
         }
         for (metric, id, unit) in [(Metric.hrv, HKQuantityTypeIdentifier.heartRateVariabilitySDNN, HKUnit.secondUnit(with: .milli)),
-                                   (.restingHR, .restingHeartRate, HKUnit.count().unitDivided(by: .minute()))] {
+                                   (.restingHR, .restingHeartRate, HKUnit.count().unitDivided(by: .minute())),
+                                   (.spo2, .oxygenSaturation, HKUnit.percent()),
+                                   (.respiratoryRate, .respiratoryRate, HKUnit.count().unitDivided(by: .minute())),
+                                   (.bodyTemperature, .bodyTemperature, HKUnit.degreeCelsius()),
+                                   (.vo2Max, .vo2Max, HKUnit(from: "ml/kg*min"))] {
             let result = await dailyAverage(id, unit: unit, from: start)
             for (day, value) in result.values { days[day, default: [:]][metric] = value }
             if let source = result.source { sources[metric] = source }
