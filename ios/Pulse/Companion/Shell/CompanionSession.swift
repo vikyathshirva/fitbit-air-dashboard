@@ -68,6 +68,13 @@ final class CompanionSession: ObservableObject {
                                 recentTurns: turns, localTime: formatter.string(from: .now))
     }
 
+    func adjustPlan(note: String, plan: PlanResponse, performance: [[String: Any]]) async throws -> (PlanAdjustResponse, AIReply) {
+        let rid = PromptFactory.newRid()
+        let prompt = PromptFactory.planAdjustPrompt(rid: rid, context: context(), plan: plan, performance: performance, note: note)
+        let (reply, usage) = try await PromptFactory.request(prompt, rid: rid, intent: .planAdjust, provider: provider, log: log, as: PlanAdjustResponse.self)
+        return (reply, usage)
+    }
+
     func createPlan(_ text: String) async throws -> (PlanResponse, AIReply) {
         let rid = PromptFactory.newRid()
         let prompt = PromptFactory.planPrompt(rid: rid, context: context(), text: text)

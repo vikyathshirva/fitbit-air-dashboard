@@ -203,6 +203,22 @@ final class PlanStore: ObservableObject {
         .sorted { $0.day < $1.day }
     }
 
+    /// Sets done versus prescribed, peak heart rate and rest to ready per exercise, last 7 days.
+    func weekPerformance() -> [[String: Any]] {
+        let since = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
+        let all = ((try? context.fetch(FetchDescriptor<SetLog>())) ?? []).filter { $0.loggedAt >= since }
+        let prescribed: [String: Int] = (activePlan?.plan?.weeks.flatMap { $0.days }.flatMap { $0.exercises } ?? []).reduce(into: [:]) { $0[$1.name] = $1.sets.count }
+        return Dictionary(grouping: all, by: \.exerciseName).map { name, logs in
+            var entry: [String: Any] = ["exercise": name, "sets_done": logs.count, "sets_prescribed": prescribed[name] ?? 0]
+            let volume = logs.reduce(0) { $0 + Double($1.reps ?? 0) * ($1.weightKg ?? 0) }
+            if volume > 0 { entry["volume_kg"] = Int(volume.rounded()) }
+            if let peak = logs.compactMap(\.peakBPM).max() { entry["peak_bpm"] = peak }
+            let targets = logs.compactMap(\.toTarget)
+            if !targets.isEmpty { entry["mean_rest_to_ready_s"] = targets.reduce(0, +) / targets.count }
+            return entry
+        }
+    }
+
     func seedDemo() {
         guard plans.isEmpty, let example = Contracts.example("plan", as: PlanResponse.self) else { return }
         adopt(example, prompt: "Demo plan")

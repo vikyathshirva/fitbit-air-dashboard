@@ -84,3 +84,29 @@ final class CompanionTests: XCTestCase {
         XCTAssertEqual(store.meals().count, 0)
     }
 }
+
+final class PlanEditorTests: XCTestCase {
+    func testEditsApplyAndUnmatchedAreSkipped() throws {
+        let bundle = Bundle(for: PlanEditorTests.self)
+        let url = try XCTUnwrap(bundle.url(forResource: "plan.schema", withExtension: "json", subdirectory: "contracts") ?? bundle.url(forResource: "plan.schema", withExtension: "json"))
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let example = try XCTUnwrap((object["examples"] as? [Any])?.first)
+        let plan = try JSONDecoder().decode(PlanResponse.self, from: JSONSerialization.data(withJSONObject: example))
+        let edits = [
+            PlanAdjustResponse.Edit(op: "remove-set", week: 1, weekday: 2, exercise: "Goblet squat", set_index: 3, value: nil, reason: "drift"),
+            PlanAdjustResponse.Edit(op: "set-rest", week: 1, weekday: 2, exercise: "Goblet squat", set_index: nil, value: .number(120), reason: nil),
+            PlanAdjustResponse.Edit(op: "set-reps", week: 1, weekday: 1, exercise: "Overhead press", set_index: nil, value: .number(8), reason: nil),
+            PlanAdjustResponse.Edit(op: "add-exercise", week: 1, weekday: 1, exercise: nil, set_index: nil, value: .object(["name": .string("Plank"), "sets": .array([.object(["reps": .number(1), "rest_s": .number(60)])])]), reason: nil),
+            PlanAdjustResponse.Edit(op: "set-reps", week: 1, weekday: 5, exercise: "Nothing", set_index: nil, value: .number(8), reason: nil),
+        ]
+        let outcome = PlanEditor.apply(edits, to: plan)
+        XCTAssertEqual(outcome.applied.count, 4)
+        XCTAssertEqual(outcome.skipped.count, 1)
+        let squat = outcome.plan.weeks[0].days[1].exercises[0]
+        XCTAssertEqual(squat.sets.count, 2)
+        XCTAssertEqual(squat.sets[0].rest_s, 120)
+        XCTAssertEqual(outcome.plan.weeks[0].days[0].exercises[1].sets.map(\.reps), [8, 8, 8])
+        XCTAssertEqual(outcome.plan.weeks[0].days[0].exercises.last?.name, "Plank")
+        XCTAssertEqual(plan.weeks[0].days[1].exercises[0].sets.count, 3, "original untouched")
+    }
+}

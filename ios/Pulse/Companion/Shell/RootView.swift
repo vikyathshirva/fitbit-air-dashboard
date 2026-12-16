@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 /// Tabs around the untouched monitor. The monitor tab hosts the web view,
 /// which stays alive across tab switches.
@@ -65,11 +66,28 @@ struct RootView: View {
         }
         .onOpenURL { url in _ = ShortcutProvider.shared.handle(url) }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await health.refresh(); await WorkoutWriter.shared.sync(SessionSummary.load()) } }
+            if phase == .active { Task { await health.refresh(); await WorkoutWriter.shared.sync(SessionSummary.load()); publishWidgets() } }
+            if phase == .background { publishWidgets() }
         }
+        .onChange(of: store.version) { _, _ in publishWidgets() }
+        .onChange(of: health.cache.fetchedAt) { _, _ in publishWidgets() }
         .onReceive(NotificationCenter.default.publisher(for: .companionHistoryChanged)) { _ in
             Task { await WorkoutWriter.shared.sync(SessionSummary.load()) }
         }
+    }
+}
+
+extension RootView {
+    /// The GTG and Food widgets read this from the App Group.
+    func publishWidgets() {
+        let gtg = model.gtg
+        let balance = store.balance()
+        CompanionWidgetState(gtgScore: gtg.confidence == .low && gtg.hrv == nil && gtg.sleep == nil && gtg.load == nil ? nil : Int(gtg.score),
+                             band: gtg.band.rawValue, reason: gtg.reason, confidence: gtg.confidence.rawValue + " confidence",
+                             intakeKcal: balance.intake, targetKcal: balance.target, remainingKcal: balance.remaining,
+                             proteinG: balance.protein, proteinTargetG: balance.proteinTarget, burnedKcal: balance.burned, updated: .now).save()
+        WidgetCenter.shared.reloadTimelines(ofKind: "PulseGTGWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "PulseFoodWidget")
     }
 }
 

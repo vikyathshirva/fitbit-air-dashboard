@@ -6,6 +6,7 @@ struct TrainView: View {
     @EnvironmentObject private var plans: PlanStore
     @EnvironmentObject private var session: CompanionSession
     @State private var showCreate = false
+    @State private var showAdjust = false
     @State private var showAsk = false
     @State private var manualExercise: String?
     @State private var confirmRemove = false
@@ -29,6 +30,7 @@ struct TrainView: View {
                 ToolbarItem(placement: .topBarTrailing) { Button { showCreate = true } label: { Image(systemName: plans.activePlan == nil ? "plus" : "arrow.triangle.2.circlepath") } }
             }
             .sheet(isPresented: $showCreate) { PlanCreateView() }
+            .sheet(isPresented: $showAdjust) { PlanAdjustView() }
             .sheet(isPresented: $showAsk) { FoodChatView(asSheet: true) }
             .sheet(item: $plans.pendingSet) { log in SetEntryView(log: log) }
             .sheet(item: Binding(get: { manualExercise.map { ManualSet(exercise: $0) } }, set: { manualExercise = $0?.exercise })) { manual in
@@ -137,6 +139,7 @@ struct TrainView: View {
                     }
                 }
             }
+            Button { showAdjust = true } label: { Label("Adjust from last week", systemImage: "wand.and.stars") }
             Button("Remove this plan", role: .destructive) { confirmRemove = true }
         } header: {
             Text(plan.name).textCase(nil)

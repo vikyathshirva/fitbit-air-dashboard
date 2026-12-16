@@ -62,6 +62,25 @@ enum PromptFactory {
         return assemble(system: system, context: context.json(), user: text, attachmentText: nil)
     }
 
+    static func planAdjustPrompt(rid: String, context: CompanionContext, plan: PlanResponse, performance: [[String: Any]], note: String) -> String {
+        let system = """
+        \(preamble)
+        rid: \(rid)
+        Task: adjust the current plan based on last week's performance and the user's note. Return only edits; do not rewrite the plan. Prefer small changes: one variable per exercise. Ops: set-reps (value number), set-load (value string), set-rest (value seconds), add-set, remove-set (set_index), replace-exercise (value new name), remove-exercise, add-exercise (value {"name","sets":[{"reps","rest_s","load"}]}), move-day (value weekday), note (value string). Name exercises exactly as in the plan. Explain each edit in "reason" using the performance data (sets done versus prescribed, peak heart rate, rest to ready, volume).
+        Schema: \(Contracts.schemaText("plan-adjust"))
+        """
+        var compact: [String: Any] = ["name": plan.name, "weeks": plan.weeks.enumerated().map { weekIndex, week in
+            ["week": weekIndex + 1, "days": week.days.map { day in
+                ["weekday": day.weekday, "focus": day.focus, "exercises": day.exercises.map { exercise in
+                    ["name": exercise.name, "sets": exercise.sets.map { ["reps": $0.reps, "rest_s": $0.rest_s ?? 0, "load": $0.load ?? ""] }]
+                }]
+            }]
+        }]
+        compact["last_week_performance"] = performance
+        let planJSON = (try? JSONSerialization.data(withJSONObject: compact, options: [.sortedKeys])).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        return assemble(system: system, context: context.json(), user: (note.isEmpty ? "Review last week and adjust." : note) + "\n[PLAN]\n" + planJSON, attachmentText: nil)
+    }
+
     static func assemble(system: String, context: String, user: String, attachmentText: String?) -> String {
         var attachment = ""
         if let attachmentText, !attachmentText.isEmpty {
