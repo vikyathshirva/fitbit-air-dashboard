@@ -30,6 +30,7 @@ struct DayView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(16)
+                .padding(.bottom, embedded ? 72 : 0)
             }
             .background(Color.black)
             .navigationTitle(embedded ? "Food" : "Food & drink")

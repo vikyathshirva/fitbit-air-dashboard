@@ -59,8 +59,6 @@ struct FoodChatView: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { showDay = true } label: { Label(dayLabel, systemImage: "chart.pie") }
                     }
-                } else {
-                    ToolbarItem(placement: .topBarTrailing) { Button { showSettings = true } label: { Image(systemName: "gearshape") } }
                 }
             }
             .onAppear {
@@ -120,7 +118,7 @@ struct FoodChatView: View {
                 .font(.footnote).foregroundStyle(.secondary)
             Text(session.provider is ShortcutProvider
                  ? "Uses your ChatGPT subscription through the Pulse Ask shortcut. Set it up once in Settings."
-                 : "Uses the OpenAI API with your key, in the background. Photos of food are understood directly.")
+                 : session.scope == .coach ? "Uses the OpenAI API with your key, in the background." : "Uses the OpenAI API with your key, in the background. Photos of food are understood directly.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .padding(.top, 8)
