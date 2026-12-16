@@ -10,6 +10,8 @@ struct PlanChatView: View {
     @EnvironmentObject private var plans: PlanStore
     @EnvironmentObject private var session: CompanionSession
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var store: FoodStore
+    @EnvironmentObject private var health: HealthModel
     @Environment(\.dismiss) private var dismiss
 
     private struct Step {
@@ -44,7 +46,10 @@ struct PlanChatView: View {
         switch mode {
         case .create:
             return [
-                Step(key: "focus", question: "What's the plan for?", options: ["Build muscle", "Lose fat", "Both: recomp", "Get fitter", "Get stronger"]),
+                Step(key: "goal", question: "What are you working towards?", options: Goal.examples.map(\.1)),
+                Step(key: "deadline", question: "By when?", options: ["4 weeks", "8 weeks", "12 weeks", "6 months", "No deadline"]),
+                Step(key: "weight", question: "Your weight now, in kg?", options: ["Skip"], optional: true),
+                Step(key: "targetWeight", question: "A target weight, if you have one?", options: ["No target"], optional: true),
                 Step(key: "days", question: "How many days a week can you train?", options: ["2", "3", "4", "5", "6"], allowsText: false),
                 Step(key: "minutes", question: "How long is a session?", options: ["30 min", "45 min", "60 min", "75 min"], allowsText: false),
                 Step(key: "equipment", question: "What do you have?", options: ["Full gym", "Dumbbells and a bench", "Bodyweight only", "Bands", "Kettlebells"]),
@@ -102,10 +107,9 @@ struct PlanChatView: View {
     }
 
     private func start() {
-        let goal = Goal.load()?.text
         switch mode {
         case .create:
-            lines.append(Line(kind: .coach, text: goal.map { "Let's build a plan for \"\($0)\". A few quick questions." } ?? "Let's build your plan. A few quick questions."))
+            lines.append(Line(kind: .coach, text: "Let's set you up. Where you're heading first, then the training."))
         case .update:
             lines.append(Line(kind: .coach, text: "Let's adjust \(plans.activePlan?.name ?? "the plan"). Last week's sets, peak heart rates and rest times come along with your note."))
         }
@@ -121,7 +125,7 @@ struct PlanChatView: View {
     private func answer(_ value: String) {
         let step = steps[stepIndex]
         lines.append(Line(kind: .user, text: value))
-        if !(step.optional && (value == "Nothing" || value == "That's it")) { answers[step.key] = value }
+        if !(step.optional && ["Nothing", "That's it", "Skip", "No target"].contains(value)) { answers[step.key] = value }
         stepIndex += 1
         text = ""
         ask()
@@ -139,9 +143,68 @@ struct PlanChatView: View {
         }
     }
 
+    /// The goal, deadline and weights from the first questions, saved as the one goal.
+    private func saveGoal() {
+        guard let text = answers["goal"] else { return }
+        let kind = Goal.examples.first { $0.1 == text }?.0 ?? guessKind(text)
+        var weeks = 12
+        switch answers["deadline"] {
+        case "4 weeks": weeks = 4
+        case "8 weeks": weeks = 8
+        case "6 months": weeks = 26
+        case "No deadline": weeks = 52
+        default: break
+        }
+        var deadline = Calendar.current.date(byAdding: .weekOfYear, value: weeks, to: .now)!
+        if let typed = answers["deadline"], let parsed = PlanChatView.parseDate(typed) { deadline = parsed }
+        let current = answers["weight"].flatMap { Double($0.replacingOccurrences(of: ",", with: ".").filter { "0123456789.".contains($0) }) }
+        let target = answers["targetWeight"].flatMap { Double($0.replacingOccurrences(of: ",", with: ".").filter { "0123456789.".contains($0) }) }
+        let existing = Goal.load()
+        let goal = Goal(kind: kind, text: text, startDate: existing?.text == text ? existing!.startDate : .now, deadline: deadline,
+                        startWeightKg: existing?.text == text ? (existing!.startWeightKg ?? current) : current, targetWeightKg: target ?? existing?.targetWeightKg)
+        goal.save()
+        if existing?.kind != kind {
+            store.profile.goalOffset = kind.offset
+            store.profile.proteinPerKg = kind.proteinPerKg
+        }
+        if let current { store.profile.kg = current; health.logWeight(current) }
+        UserDefaults.standard.set(true, forKey: "companion.goalPrompted")
+        health.objectWillChange.send()
+    }
+
+    private func guessKind(_ value: String) -> Goal.Kind {
+        let lower = value.lowercased()
+        if lower.contains("abs") || lower.contains("belly") || lower.contains("six pack") { return .abs }
+        if lower.contains("muscle") || lower.contains("bulk") || lower.contains("gain") { return .gain }
+        if lower.contains("cut") || lower.contains("lose") || lower.contains("fat") { return .cut }
+        if lower.contains("run") || lower.contains("walk") || lower.contains("fitter") || lower.contains("endurance") { return .endurance }
+        if lower.contains("maintain") || lower.contains("hold") { return .maintain }
+        return .custom
+    }
+
+    static func parseDate(_ text: String) -> Date? {
+        let formats = ["d MMM yyyy", "d MMMM yyyy", "MMM d yyyy", "MMMM d yyyy", "yyyy-MM-dd", "d/M/yyyy", "d MMM", "d MMMM", "MMMM d", "MMM d"]
+        for format in formats {
+            let formatter = DateFormatter()
+            formatter.dateFormat = format
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            if var date = formatter.date(from: text.replacingOccurrences(of: "th", with: "").replacingOccurrences(of: "st", with: "").replacingOccurrences(of: "nd", with: "").replacingOccurrences(of: "rd", with: "")) {
+                if !format.contains("yyyy") {
+                    var parts = Calendar.current.dateComponents([.month, .day], from: date)
+                    parts.year = Calendar.current.component(.year, from: .now)
+                    date = Calendar.current.date(from: parts) ?? date
+                    if date < .now { parts.year! += 1; date = Calendar.current.date(from: parts) ?? date }
+                }
+                return date
+            }
+        }
+        return nil
+    }
+
     private func prompt() -> String {
         var parts: [String] = []
-        if let goal = Goal.load()?.text { parts.append("Goal: " + goal) }
+        if let goal = answers["goal"] ?? Goal.load()?.text { parts.append("Goal: " + goal) }
+        if let deadline = Goal.load()?.deadline { parts.append("Deadline " + deadline.formatted(.dateTime.day().month(.abbreviated).year())) }
         if let focus = answers["focus"] { parts.append("Focus: " + focus) }
         if let days = answers["days"] { parts.append(days + " days a week") }
         if let minutes = answers["minutes"] { parts.append(minutes + " per session") }
@@ -156,6 +219,7 @@ struct PlanChatView: View {
         working = true
         error = nil
         defer { working = false }
+        saveGoal()
         do {
             let (plan, spent) = try await session.createPlan(prompt())
             result = plan

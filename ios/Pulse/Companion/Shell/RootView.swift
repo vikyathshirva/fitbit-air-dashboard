@@ -121,7 +121,7 @@ struct RootView: View {
         .onOpenURL { url in _ = ShortcutProvider.shared.handle(url) }
         .onAppear {
             if Goal.load() == nil, !UserDefaults.standard.bool(forKey: "companion.goalPrompted"), !ProcessInfo.processInfo.arguments.contains("-companionDemo") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showGoal = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { planText = "onboarding" }
             }
         }
         .sheet(isPresented: $showGoal) { GoalSetupView(onPlan: { planText = $0; router.tab = 3 }).environmentObject(store).environmentObject(model) }
@@ -129,7 +129,9 @@ struct RootView: View {
             GoalSetupView(initialText: seed.text).environmentObject(store).environmentObject(model)
         }
         .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { _ in
-            PlanChatView(mode: .create).environmentObject(plans).environmentObject(coach.session).environmentObject(router)
+            PlanChatView(mode: .create).environmentObject(plans).environmentObject(coach.session).environmentObject(router).environmentObject(store).environmentObject(model)
+                .interactiveDismissDisabled(Goal.load() == nil)
+                .onDisappear { UserDefaults.standard.set(true, forKey: "companion.goalPrompted") }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await health.refresh(); await WorkoutWriter.shared.sync(SessionSummary.load()); await model.refreshBriefing(reason: Calendar.current.component(.hour, from: .now) < 12 ? "morning" : "update"); publishWidgets() } }
