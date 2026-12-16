@@ -3,13 +3,26 @@ import WidgetKit
 
 /// Tabs around the untouched monitor. The monitor tab hosts the web view,
 /// which stays alive across tab switches.
+/// Tab selection and hand-offs between tabs.
+final class AppRouter: ObservableObject {
+    @Published var tab = 0
+    @Published var coachDraft: String?
+}
+
+/// The coach conversation, kept apart from the food chat.
+final class CoachSession: ObservableObject {
+    let session: CompanionSession
+    init(_ session: CompanionSession) { self.session = session }
+}
+
 struct RootView: View {
     @StateObject private var store: FoodStore
     @StateObject private var session: CompanionSession
+    @StateObject private var coach: CoachSession
+    @StateObject private var router = AppRouter()
     @StateObject private var health: HealthStore
     @StateObject private var model: HealthModel
     @StateObject private var plans: PlanStore
-    @State private var tab = 0
     @State private var showGoal = false
     @State private var planText: String?
     @Environment(\.scenePhase) private var scenePhase
@@ -28,23 +41,27 @@ struct RootView: View {
         _health = StateObject(wrappedValue: health)
         let model = HealthModel(health: health, food: store)
         let plans = PlanStore(context: store.context)
-        let session = CompanionSession(store: store, provider: provider)
+        let session = CompanionSession(store: store, provider: provider, scope: .food)
         session.health = model
         session.plans = plans
-        model.session = session
+        let coachSession = CompanionSession(store: store, provider: provider, scope: .coach)
+        coachSession.health = model
+        coachSession.plans = plans
+        model.session = coachSession
+        _coach = StateObject(wrappedValue: CoachSession(coachSession))
         _model = StateObject(wrappedValue: model)
         _plans = StateObject(wrappedValue: plans)
         _session = StateObject(wrappedValue: session)
         if arguments.contains("-companionDemo") { store.seedDemo(); health.seedDemo(); plans.seedDemo() }
-        if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count, let value = Int(arguments[index + 1]) { _tab = State(initialValue: value) }
+        if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count, let value = Int(arguments[index + 1]) { _router = StateObject(wrappedValue: { let r = AppRouter(); r.tab = value; return r }()) }
     }
 
     var body: some View {
-        TabView(selection: $tab) {
+        TabView(selection: $router.tab) {
             MonitorView()
                 .tabItem { Label("Monitor", systemImage: "waveform.path.ecg") }
                 .tag(0)
-            FoodChatView()
+            FoodTabView()
                 .tabItem { Label("Food", systemImage: "fork.knife") }
                 .tag(1)
             HealthView()
@@ -53,7 +70,12 @@ struct RootView: View {
             TrainView()
                 .tabItem { Label("Train", systemImage: "dumbbell") }
                 .tag(3)
+            CoachView()
+                .tabItem { Label("Coach", systemImage: "bubble.left.and.text.bubble.right") }
+                .tag(4)
         }
+        .environmentObject(router)
+        .environmentObject(coach)
         .environmentObject(store)
         .environmentObject(session)
         .environmentObject(health)
@@ -73,7 +95,7 @@ struct RootView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showGoal = true }
             }
         }
-        .sheet(isPresented: $showGoal) { GoalSetupView(onPlan: { planText = $0; tab = 3 }).environmentObject(store).environmentObject(model) }
+        .sheet(isPresented: $showGoal) { GoalSetupView(onPlan: { planText = $0; router.tab = 3 }).environmentObject(store).environmentObject(model) }
         .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { seed in
             PlanCreateView(initialPrompt: seed.text).environmentObject(plans).environmentObject(session)
         }

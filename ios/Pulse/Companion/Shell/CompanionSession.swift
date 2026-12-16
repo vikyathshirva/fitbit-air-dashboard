@@ -5,6 +5,9 @@ import SwiftUI
 /// validate, render a card; log a card into the store on request.
 @MainActor
 final class CompanionSession: ObservableObject {
+    enum Scope: String { case food, coach }
+
+    let scope: Scope
     @Published private(set) var entries: [ChatEntry] = []
     @Published private(set) var busy = false
     /// Set from a meal slot's Log button; the next logged card takes this kind.
@@ -16,16 +19,17 @@ final class CompanionSession: ObservableObject {
     var health: HealthModel?
     var plans: PlanStore?
 
-    private static var file: URL {
+    private var file: URL {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appendingPathComponent("companion-chat.json")
+        return folder.appendingPathComponent(scope == .food ? "companion-chat.json" : "coach-chat.json")
     }
 
-    init(store: FoodStore, provider: AIProvider) {
+    init(store: FoodStore, provider: AIProvider, scope: Scope = .food) {
         self.store = store
         self.provider = provider
-        if let data = try? Data(contentsOf: CompanionSession.file), let saved = try? JSONDecoder().decode([ChatEntry].self, from: data) {
+        self.scope = scope
+        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([ChatEntry].self, from: data) {
             // Requests interrupted by a quit are shown as failures, never as still working.
             entries = saved.map { entry in
                 if case .working = entry.content { var copy = entry; copy.content = .failure("The app closed before the reply arrived."); return copy }
@@ -36,7 +40,7 @@ final class CompanionSession: ObservableObject {
 
     private func persist() {
         let recent = Array(entries.suffix(400))
-        if let data = try? JSONEncoder().encode(recent) { try? data.write(to: CompanionSession.file, options: .atomic) }
+        if let data = try? JSONEncoder().encode(recent) { try? data.write(to: file, options: .atomic) }
     }
 
     func startsDay(_ entry: ChatEntry) -> Bool {
@@ -67,7 +71,8 @@ final class CompanionSession: ObservableObject {
                                 sessions: SessionSummary.load().sorted { $0.ended > $1.ended }, plan: plans?.activePlan?.plan, routine: plans?.routine()?.day,
                                 recentTurns: turns, localTime: formatter.string(from: .now), goal: Goal.load(),
                                 currentWeightKg: health?.body.latestWeight()?.0 ?? store.profile.kg,
-                                weeklyWeightChange: health?.body.weeklyChangeFraction(), waterTodayMl: health?.body.water(on: .now))
+                                weeklyWeightChange: health?.body.weeklyChangeFraction(), waterTodayMl: health?.body.water(on: .now),
+                                briefing: health?.briefing.map { $0.headline + " " + $0.points.joined(separator: " ") })
     }
 
     func adjustPlan(note: String, plan: PlanResponse, performance: [[String: Any]]) async throws -> (PlanAdjustResponse, AIReply) {
@@ -111,7 +116,9 @@ final class CompanionSession: ObservableObject {
             return
         }
         let images = provider.acceptsImages ? attachments.compactMap(\.jpegData) : []
-        let intent = PromptFactory.classify(text.isEmpty ? attachmentText : text)
+        let intent: Intent = scope == .coach
+            ? (PromptFactory.classify(text.isEmpty ? attachmentText : text) == .other ? .other : .question)
+            : PromptFactory.classify(text.isEmpty ? attachmentText : text)
         let rid = PromptFactory.newRid()
         entries[workingIndex].rid = rid
         if intent == .other {
@@ -122,10 +129,13 @@ final class CompanionSession: ObservableObject {
         do {
             switch intent {
             case .question:
-                let prompt = PromptFactory.questionPrompt(rid: rid, context: context(), text: text)
+                let prompt = scope == .coach
+                    ? PromptFactory.coachPrompt(rid: rid, context: context(), text: text, attachmentText: attachmentText)
+                    : PromptFactory.foodQuestionPrompt(rid: rid, context: context(), text: text)
                 let (answer, usage) = try await PromptFactory.request(prompt, rid: rid, intent: .question, provider: provider, images: images, log: log, as: AnswerResponse.self)
                 entries[workingIndex].usage = ChatEntry.Usage(inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUSD: usage.costUSD, seconds: Date().timeIntervalSince(entries[workingIndex].at))
-                replace(at: workingIndex, with: answer.kind == "answer" ? .answer(answer) : answer.kind == "medical-referral" ? .referral : .failure("That isn't something Pulse answers; ask about food, training, sleep or recovery."))
+                let offTopic = scope == .food ? "That's one for the Coach tab: this chat is only for what you eat." : "That isn't something Pulse answers; ask about training, food, sleep or recovery."
+                replace(at: workingIndex, with: answer.kind == "answer" ? .answer(answer) : answer.kind == "medical-referral" ? .referral : .failure(offTopic))
             default:
                 let prompt = PromptFactory.foodPrompt(rid: rid, context: context(), text: text.isEmpty ? "See the attached text." : text, attachmentText: attachmentText)
                 let (response, usage) = try await PromptFactory.request(prompt, rid: rid, intent: .food, provider: provider, images: images, log: log, as: FoodLogResponse.self)

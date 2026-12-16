@@ -18,6 +18,7 @@ struct CompanionContext {
     var currentWeightKg: Double?
     var weeklyWeightChange: Double?
     var waterTodayMl: Double?
+    var briefing: String?
 
     func json() -> String {
         var object: [String: Any] = ["local_time": localTime, "cuisine_hint": profile.cuisineHint]
@@ -67,6 +68,7 @@ struct CompanionContext {
             if let routine { summary["today"] = routine.focus + ": " + routine.exercises.map { "\($0.name) \($0.sets.count)×\($0.sets.first?.label ?? "")" }.joined(separator: ", ") }
             object["plan"] = summary
         }
+        if let briefing { object["todays_briefing"] = briefing }
         if !recentTurns.isEmpty { object["recent_conversation"] = recentTurns }
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)

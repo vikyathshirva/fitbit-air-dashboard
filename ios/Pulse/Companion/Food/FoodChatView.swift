@@ -6,6 +6,7 @@ import UIKit
 /// get item cards back, fix portions, log. Replies come only as cards.
 struct FoodChatView: View {
     var asSheet = false
+    var overview: AnyView? = nil
     @EnvironmentObject private var store: FoodStore
     @EnvironmentObject private var session: CompanionSession
     @Environment(\.dismiss) private var dismiss
@@ -18,6 +19,7 @@ struct FoodChatView: View {
     @State private var showDay = false
     @State private var showSettings = false
     @FocusState private var focused: Bool
+    @EnvironmentObject private var router: AppRouter
 
     var body: some View {
         NavigationStack {
@@ -25,6 +27,7 @@ struct FoodChatView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 10) {
+                            if let overview { overview.padding(.bottom, 6) }
                             if session.entries.isEmpty { intro }
                             ForEach(session.entries) { entry in
                                 if session.startsDay(entry) {
@@ -46,17 +49,22 @@ struct FoodChatView: View {
                 composer
             }
             .background(Color.black)
-            .navigationTitle(asSheet ? "Coach" : "Food")
+            .navigationTitle(session.scope == .coach ? "Coach" : "Log food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if asSheet { Button("Done") { dismiss() } } else { Button { showSettings = true } label: { Image(systemName: "gearshape") } }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showDay = true } label: { Label(dayLabel, systemImage: "chart.pie") }
+                if session.scope == .food {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showDay = true } label: { Label(dayLabel, systemImage: "chart.pie") }
+                    }
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) { Button { showSettings = true } label: { Image(systemName: "gearshape") } }
                 }
             }
             .onAppear {
+                if session.scope == .coach, let draft = router.coachDraft { text = draft; router.coachDraft = nil; focused = true }
                 #if targetEnvironment(simulator)
                 let arguments = ProcessInfo.processInfo.arguments
                 if arguments.contains("-demoChat"), session.entries.isEmpty {
@@ -65,7 +73,7 @@ struct FoodChatView: View {
                 if arguments.contains("-showDay") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { showDay = true } }
                 #endif
             }
-            .sheet(isPresented: $showDay) { DayView(onLog: { kind in session.pendingKind = kind; focused = true }) }
+            .sheet(isPresented: $showDay) { DayView(onLog: { kind in session.pendingKind = kind; focused = true }).environmentObject(session) }
             .sheet(isPresented: $showSettings) { CompanionSettingsView() }
             .sheet(isPresented: $showCamera) { CameraPicker { image in attachments.append(.image(image, name: "Camera")) } }
             .photosPicker(isPresented: $showPhotos, selection: $photoItem, matching: .images)
@@ -105,8 +113,10 @@ struct FoodChatView: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(asSheet ? "Ask about today" : "What did you eat?").font(.title3.weight(.semibold))
-            Text("Type it, or add a photo of a label or menu, or a PDF. You get the items back with calories and macros to check before logging. You can also ask for ideas: \"what should I have for dinner to hit my protein?\" Replies are estimates.")
+            Text(session.scope == .coach ? "Talk to your coach" : "What did you eat?").font(.title3.weight(.semibold))
+            Text(session.scope == .coach
+                 ? "Training, the plan, readiness, sleep, weight, how the week is going. The coach sees your goal, today's briefing and your numbers. Food logging lives in the Food tab."
+                 : "Type it, or add a photo of a label or menu, or a PDF. You get the items back with calories and macros to check before logging. Food questions are fine too: \"what should I have for dinner to hit my protein?\" Replies are estimates.")
                 .font(.footnote).foregroundStyle(.secondary)
             Text(session.provider is ShortcutProvider
                  ? "Uses your ChatGPT subscription through the Pulse Ask shortcut. Set it up once in Settings."
@@ -163,7 +173,7 @@ struct FoodChatView: View {
                         .foregroundStyle(Color(white: 0.85))
                 }
                 HStack(alignment: .bottom, spacing: 6) {
-                    TextField("What did you eat?", text: $text, axis: .vertical)
+                    TextField(session.scope == .coach ? "Ask your coach…" : "What did you eat?", text: $text, axis: .vertical)
                         .lineLimit(1...5)
                         .focused($focused)
                         .padding(.leading, 12).padding(.vertical, 7)

@@ -5,8 +5,10 @@ import SwiftUI
 /// macro goals with range chips, meal slots with their own Log buttons, and
 /// the weekly intake and protein charts.
 struct DayView: View {
+    var embedded = false
     @EnvironmentObject private var store: FoodStore
     @EnvironmentObject private var session: CompanionSession
+    @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @State private var period = 0          // 0 day, 1 week, 2 month, 3 three months, 4 year
     @State private var day = Date()
@@ -30,11 +32,21 @@ struct DayView: View {
                 .padding(16)
             }
             .background(Color.black)
-            .navigationTitle("Food & drink")
+            .navigationTitle(embedded ? "Food" : "Food & drink")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { showProfile = true } label: { Image(systemName: "slider.horizontal.3") } }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                if embedded {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            let balance = store.balance()
+                            router.coachDraft = "About my food today: \(Int(balance.intake.rounded())) kcal eaten" + (balance.remaining.map { ", \(Int($0.rounded())) left" } ?? "") + ", protein \(Int(balance.protein.rounded())) g. "
+                            router.tab = 4
+                        } label: { Label("Ask the coach", systemImage: "bubble.left.and.text.bubble.right") }
+                    }
+                } else {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                }
             }
             .sheet(isPresented: $showProfile) { CompanionSettingsView() }
         }
@@ -154,7 +166,7 @@ struct DayView: View {
                             Spacer()
                             if !logged.isEmpty { Text("\(Int(logged.reduce(0) { $0 + $1.kcal }.rounded())) kcal").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
                             if Calendar.current.isDateInToday(day) {
-                                Button("Log") { onLog?(kind); dismiss() }
+                                Button("Log") { onLog?(kind); if !embedded { dismiss() } }
                                     .font(.subheadline.weight(.semibold))
                                     .padding(.horizontal, 16).padding(.vertical, 7)
                                     .background(Color(hex: "#0a84ff"), in: Capsule()).foregroundStyle(.white)

@@ -42,6 +42,26 @@ enum PromptFactory {
         return assemble(system: system, context: context.json(), user: text, attachmentText: attachmentText)
     }
 
+    static func foodQuestionPrompt(rid: String, context: CompanionContext, text: String) -> String {
+        let system = """
+        \(preamble)
+        rid: \(rid)
+        Task: this is the food chat. Answer only questions about what the user eats: portions, calories, macros, swaps, what to eat next against "today" and the goal. "headline" answers in one sentence, "points" up to four short supporting lines with numbers. If the question is about training, sleep, readiness, the plan or anything else, reply with kind "off-topic". Medical questions get kind "medical-referral".
+        Schema: \(Contracts.schemaText("answer"))
+        """
+        return assemble(system: system, context: context.json(), user: text, attachmentText: nil)
+    }
+
+    static func coachPrompt(rid: String, context: CompanionContext, text: String, attachmentText: String?) -> String {
+        let system = """
+        \(preamble)
+        rid: \(rid)
+        Task: you are this user's coach, in an ongoing conversation about their training, plan, readiness, vitals, food balance and the decisions you've made together. The context carries the goal and deadline, today's briefing, readiness and its inputs, sleep, load, weight trend, hydration, today's intake, the plan and today's routine, recent sessions and the last turns. Talk like a good coach: direct, warm, specific, using their numbers; agree changes explicitly and say what you'd change in the plan. "headline" is your main reply in one or two sentences, "points" up to five short lines with the reasoning or next steps. If the user wants to log food, point them to the Food tab in one line (kind "answer"). Medical questions get kind "medical-referral"; unrelated topics get kind "off-topic".
+        Schema: \(Contracts.schemaText("answer"))
+        """
+        return assemble(system: system, context: context.json(), user: text, attachmentText: attachmentText)
+    }
+
     static func questionPrompt(rid: String, context: CompanionContext, text: String) -> String {
         let system = """
         \(preamble)

@@ -7,7 +7,7 @@ struct TrainView: View {
     @EnvironmentObject private var session: CompanionSession
     @State private var showCreate = false
     @State private var showAdjust = false
-    @State private var showAsk = false
+    @EnvironmentObject private var router: AppRouter
     @State private var manualExercise: String?
     @State private var confirmRemove = false
 
@@ -26,12 +26,11 @@ struct TrainView: View {
             .navigationTitle("Train")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { showAsk = true } label: { Label("Ask Coach", systemImage: "bubble.left.and.text.bubble.right") } }
+                ToolbarItem(placement: .topBarLeading) { Button { router.tab = 4 } label: { Label("Ask Coach", systemImage: "bubble.left.and.text.bubble.right") } }
                 ToolbarItem(placement: .topBarTrailing) { Button { showCreate = true } label: { Image(systemName: plans.activePlan == nil ? "plus" : "arrow.triangle.2.circlepath") } }
             }
             .sheet(isPresented: $showCreate) { PlanCreateView() }
             .sheet(isPresented: $showAdjust) { PlanAdjustView() }
-            .sheet(isPresented: $showAsk) { FoodChatView(asSheet: true) }
             .sheet(item: $plans.pendingSet) { log in SetEntryView(log: log) }
             .sheet(item: Binding(get: { manualExercise.map { ManualSet(exercise: $0) } }, set: { manualExercise = $0?.exercise })) { manual in
                 ManualSetView(exercise: manual.exercise)
