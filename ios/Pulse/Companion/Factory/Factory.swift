@@ -174,6 +174,8 @@ enum PromptFactory {
             throw FactoryError.invalid("missing \"\(key.stringValue)\"")
         } catch let DecodingError.typeMismatch(_, context) {
             throw FactoryError.invalid("wrong type at " + context.codingPath.map(\.stringValue).joined(separator: "."))
+        } catch let DecodingError.dataCorrupted(context) {
+            throw FactoryError.invalid(context.debugDescription.contains("end") || context.debugDescription.contains("Unexpected") ? "the JSON was cut off or malformed" : context.debugDescription)
         } catch {
             throw FactoryError.invalid(error.localizedDescription)
         }
@@ -184,14 +186,15 @@ enum PromptFactory {
                                       log: PromptLog, as type: T.Type) async throws -> (value: T, usage: AIReply) {
         guard prompt.utf8.count <= maxBytes || provider.acceptsLongPrompts else { throw FactoryError.tooLong(prompt.utf8.count) }
         let started = Date()
-        var reply = try await provider.send(AIRequest(rid: rid, prompt: prompt, images: images))
+        let budget = intent == .planCreate || intent == .planAdjust ? 8000 : 1500
+        var reply = try await provider.send(AIRequest(rid: rid, prompt: prompt, images: images, maxOutputTokens: budget))
         var spent = reply
         do {
             let result = try decode(reply.text, as: T.self)
             log.record(rid: rid, intent: intent, provider: provider.name, prompt: prompt, reply: spent, status: "ok", seconds: Date().timeIntervalSince(started))
             return (result, spent)
         } catch FactoryError.invalid(let detail) {
-            reply = try await provider.send(AIRequest(rid: rid, prompt: retryPrompt(prompt, error: detail), images: images))
+            reply = try await provider.send(AIRequest(rid: rid, prompt: retryPrompt(prompt, error: detail), images: images, maxOutputTokens: budget))
             spent.inputTokens += reply.inputTokens
             spent.outputTokens += reply.outputTokens
             spent.costUSD += reply.costUSD

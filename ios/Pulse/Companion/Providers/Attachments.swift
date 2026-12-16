@@ -7,28 +7,28 @@ import Vision
 /// device so text-only providers can still use it.
 enum Attachment: Identifiable {
     case image(UIImage, name: String)
-    case pdf(URL)
-    case textFile(URL)      // .txt, .md, .csv, .json, .rtf
+    case pdf(URL, name: String = "")
+    case textFile(URL, name: String = "")      // .txt, .md, .csv, .json, .rtf
 
     var id: String {
         switch self {
         case .image(_, let name): return "image-" + name
-        case .pdf(let url): return "pdf-" + url.lastPathComponent
-        case .textFile(let url): return "text-" + url.lastPathComponent
+        case .pdf(let url, _): return "pdf-" + url.lastPathComponent
+        case .textFile(let url, _): return "text-" + url.lastPathComponent
         }
     }
 
     var label: String {
         switch self {
         case .image(_, let name): return name
-        case .pdf(let url), .textFile(let url): return url.lastPathComponent
+        case .pdf(let url, let name), .textFile(let url, let name): return name.isEmpty ? url.lastPathComponent : name
         }
     }
 
     var thumbnail: UIImage? {
         switch self {
         case .image(let image, _): return image
-        case .pdf(let url):
+        case .pdf(let url, _):
             guard let page = PDFDocument(url: url)?.page(at: 0) else { return nil }
             return page.thumbnail(of: CGSize(width: 120, height: 160), for: .mediaBox)
         case .textFile: return nil
@@ -38,7 +38,7 @@ enum Attachment: Identifiable {
     /// OCR for images, text extraction for PDFs. Empty when nothing is readable.
     func extractText() async -> String {
         switch self {
-        case .textFile(let url):
+        case .textFile(let url, _):
             if url.pathExtension.lowercased() == "rtf", let data = try? Data(contentsOf: url),
                let rich = try? NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil) {
                 return rich.string.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -46,7 +46,7 @@ enum Attachment: Identifiable {
             guard let data = try? Data(contentsOf: url) else { return "" }
             let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
             return String(text.prefix(20_000)).trimmingCharacters(in: .whitespacesAndNewlines)
-        case .pdf(let url):
+        case .pdf(let url, _):
             guard let document = PDFDocument(url: url) else { return "" }
             var text = ""
             for index in 0..<min(document.pageCount, 6) {

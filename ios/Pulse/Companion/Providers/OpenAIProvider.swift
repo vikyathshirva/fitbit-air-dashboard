@@ -36,16 +36,24 @@ final class OpenAIProvider: AIProvider {
             "model": OpenAIProvider.model,
             "input": [["role": "user", "content": content]],
             "text": ["format": ["type": "json_object"]],
-            "max_output_tokens": 1500,
+            "max_output_tokens": request.maxOutputTokens,
             "store": false,
         ]
         var urlRequest = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
         urlRequest.httpMethod = "POST"
-        urlRequest.timeoutInterval = 60
+        urlRequest.timeoutInterval = 180
         urlRequest.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlRequest.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+        var data: Data
+        var response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: urlRequest)
+        } catch let error as URLError where [.networkConnectionLost, .timedOut, .notConnectedToInternet].contains(error.code) {
+            // One more try after a dropped connection.
+            try? await Task.sleep(for: .seconds(2))
+            (data, response) = try await URLSession.shared.data(for: urlRequest)
+        }
         guard let http = response as? HTTPURLResponse else { throw FactoryError.provider("No response from OpenAI.") }
         let object = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
         guard http.statusCode == 200 else {
@@ -60,6 +68,9 @@ final class OpenAIProvider: AIProvider {
             }
         }
         guard !text.isEmpty else { throw FactoryError.provider("OpenAI sent an empty reply.") }
+        if (object["status"] as? String) == "incomplete" || ((object["incomplete_details"] as? [String: Any])?["reason"] as? String) == "max_output_tokens" {
+            throw FactoryError.provider("The reply was cut off before the end. Try a shorter plan, or split it into weeks.")
+        }
         let usage = object["usage"] as? [String: Any] ?? [:]
         let input = usage["input_tokens"] as? Int ?? 0, output = usage["output_tokens"] as? Int ?? 0
         let price = OpenAIProvider.prices[OpenAIProvider.model] ?? (2.0, 8.0)

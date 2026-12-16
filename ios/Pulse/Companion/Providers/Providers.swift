@@ -5,6 +5,8 @@ struct AIRequest {
     var rid: String
     var prompt: String
     var images: [Data] = []
+    /// Output budget; plans need far more than a meal.
+    var maxOutputTokens = 1500
 }
 
 struct AIReply {

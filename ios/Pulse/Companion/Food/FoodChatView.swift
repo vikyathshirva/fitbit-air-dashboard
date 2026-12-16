@@ -114,11 +114,11 @@ struct FoodChatView: View {
                     guard (try? FileManager.default.copyItem(at: url, to: copy)) != nil else { continue }
                     let ext = copy.pathExtension.lowercased()
                     if ext == "pdf" {
-                        attachments.append(.pdf(copy))
+                        attachments.append(.pdf(copy, name: url.lastPathComponent))
                     } else if ["jpg", "jpeg", "png", "heic", "heif", "gif", "webp"].contains(ext), let data = try? Data(contentsOf: copy), let image = UIImage(data: data) {
                         attachments.append(.image(image, name: url.lastPathComponent))
                     } else {
-                        attachments.append(.textFile(copy))
+                        attachments.append(.textFile(copy, name: url.lastPathComponent))
                     }
                 }
             }
