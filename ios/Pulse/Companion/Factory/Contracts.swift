@@ -48,6 +48,35 @@ struct AnswerResponse: Codable, Equatable {
     var sources: [String]?
     var plan_edits: [PlanAdjustResponse.Edit]?
     var plan_note: String?
+    var settings: SettingsProposal?
+}
+
+/// Changes to the goal and targets a coach reply proposes; applied only on tap.
+struct SettingsProposal: Codable, Equatable {
+    var goal_text: String?
+    var goal_kind: String?
+    var deadline: String?
+    var target_weight_kg: Double?
+    var kcal_offset: Double?
+    var protein_g_per_kg: Double?
+    var activity_factor: Double?
+    var sleep_need_hours: Double?
+    var reason: String?
+
+    var isEmpty: Bool { goal_text == nil && goal_kind == nil && deadline == nil && target_weight_kg == nil && kcal_offset == nil && protein_g_per_kg == nil && activity_factor == nil && sleep_need_hours == nil }
+
+    var lines: [String] {
+        var out: [String] = []
+        if let goal_text { out.append("Goal: " + goal_text) }
+        if let goal_kind { out.append("Goal kind: " + goal_kind) }
+        if let deadline { out.append("Deadline: " + deadline) }
+        if let target_weight_kg { out.append(String(format: "Target weight: %.1f kg", target_weight_kg)) }
+        if let kcal_offset { out.append("Calories: \(Int(kcal_offset)) kcal/day") }
+        if let protein_g_per_kg { out.append(String(format: "Protein: %.1f g/kg", protein_g_per_kg)) }
+        if let activity_factor { out.append(String(format: "Activity factor: %.1f", activity_factor)) }
+        if let sleep_need_hours { out.append(String(format: "Sleep need: %.1f h", sleep_need_hours)) }
+        return out
+    }
 }
 
 struct PlanResponse: Codable, Equatable {

@@ -100,8 +100,9 @@ final class CompanionSession: ObservableObject {
             let day = formatter2.string(from: entry.at)
             switch entry.content {
             case .user(let text, _) where !text.isEmpty: digest.append(day + " · user: " + String(text.prefix(90)))
-            case .answer(let answer): if let headline = answer.headline { digest.append(day + " · coach: " + String(headline.prefix(90)) + (answer.plan_edits?.isEmpty == false ? " [proposed plan edits]" : "")) }
+            case .answer(let answer): if let headline = answer.headline { digest.append(day + " · coach: " + String(headline.prefix(90)) + (answer.plan_edits?.isEmpty == false ? " [proposed plan edits]" : "") + (answer.settings?.isEmpty == false ? (entry.settingsApplied == true ? " [settings applied]" : " [proposed settings]") : "")) }
             case .food(let response, true): digest.append(day + " · logged: " + response.items.map(\.name).prefix(3).joined(separator: ", "))
+            case .plan(let plan, let adopted): digest.append(day + " · plan \(adopted ? "adopted" : "proposed"): " + plan.name)
             default: break
             }
         }
@@ -162,9 +163,11 @@ final class CompanionSession: ObservableObject {
             return
         }
         let images = provider.acceptsImages ? attachments.compactMap(\.jpegData) : []
-        let intent: Intent = scope == .coach
+        let hasDocument = attachments.contains { if case .image = $0 { return false } else { return true } } && !attachmentText.isEmpty
+        var intent: Intent = scope == .coach
             ? (PromptFactory.classify(text.isEmpty ? attachmentText : text) == .other ? .other : .question)
             : PromptFactory.classify(text.isEmpty ? attachmentText : text)
+        if scope == .coach, intent != .other, PromptFactory.looksLikePlanImport(text, hasDocument: hasDocument) { intent = .planCreate }
         let rid = PromptFactory.newRid()
         entries[workingIndex].rid = rid
         if intent == .other {
@@ -174,6 +177,11 @@ final class CompanionSession: ObservableObject {
         replace(at: workingIndex, with: .working(provider is ShortcutProvider ? "Waiting for the Pulse Ask shortcut…" : "Asking \(provider.name)…"))
         do {
             switch intent {
+            case .planCreate:
+                let prompt = PromptFactory.planImportPrompt(rid: rid, context: context(), text: text, attachmentText: attachmentText)
+                let (plan, usage) = try await PromptFactory.request(prompt, rid: rid, intent: .planCreate, provider: provider, images: images, log: log, as: PlanResponse.self)
+                entries[workingIndex].usage = ChatEntry.Usage(inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUSD: usage.costUSD, seconds: Date().timeIntervalSince(entries[workingIndex].at))
+                replace(at: workingIndex, with: .plan(plan, adopted: false))
             case .question:
                 let prompt = scope == .coach
                     ? PromptFactory.coachPrompt(rid: rid, context: context(), text: text, attachmentText: attachmentText)
@@ -232,6 +240,37 @@ final class CompanionSession: ObservableObject {
             meal.healthSampleIds = fresh
             store.touch()
         }
+    }
+
+    /// Applies the settings a coach reply proposed.
+    func applySettings(entry: ChatEntry) {
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }), case .answer(let answer) = entries[index].content,
+              let proposal = answer.settings, !proposal.isEmpty else { return }
+        var profile = store.profile
+        if let offset = proposal.kcal_offset { profile.goalOffset = offset }
+        if let protein = proposal.protein_g_per_kg { profile.proteinPerKg = protein }
+        if let factor = proposal.activity_factor { profile.activityFactor = factor }
+        if let need = proposal.sleep_need_hours { profile.sleepNeedHours = need }
+        store.profile = profile
+        var goal = Goal.load() ?? Goal(kind: .custom, text: "", startDate: .now, deadline: Calendar.current.date(byAdding: .weekOfYear, value: 12, to: .now)!, startWeightKg: profile.kg, targetWeightKg: nil)
+        if let text = proposal.goal_text { goal.text = text }
+        if let kind = proposal.goal_kind.flatMap(Goal.Kind.init(rawValue:)) { goal.kind = kind }
+        if let deadline = proposal.deadline {
+            let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"; formatter.timeZone = .current
+            if let date = formatter.date(from: deadline) { goal.deadline = date }
+        }
+        if let target = proposal.target_weight_kg { goal.targetWeightKg = target }
+        if !goal.text.isEmpty { goal.save() }
+        entries[index].settingsApplied = true
+        persist()
+        health?.objectWillChange.send()
+    }
+
+    func adoptPlan(entry: ChatEntry, plan: PlanResponse) {
+        guard let plans, let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        plans.adopt(plan, prompt: "Imported in the coach chat")
+        entries[index].content = .plan(plan, adopted: true)
+        persist()
     }
 
     /// Takes a logged card back out of the day.

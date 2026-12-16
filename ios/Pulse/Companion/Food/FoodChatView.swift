@@ -255,6 +255,7 @@ struct ChatEntry: Identifiable, Codable {
         case working(String)
         case food(FoodLogResponse, logged: Bool)
         case answer(AnswerResponse)
+        case plan(PlanResponse, adopted: Bool)
         case referral
         case failure(String)
     }
@@ -266,6 +267,7 @@ struct ChatEntry: Identifiable, Codable {
     var rid: String?
     var usage: Usage?
     var planApplied: Bool?
+    var settingsApplied: Bool?
 }
 
 struct ChatEntryView: View {
@@ -299,10 +301,13 @@ struct ChatEntryView: View {
                 if let headline = answer.headline { Text(headline).font(.headline) }
                 ForEach(answer.points ?? [], id: \.self) { Label($0, systemImage: "circle.fill").labelStyle(.titleOnly).font(.subheadline) }
                 if let edits = answer.plan_edits, !edits.isEmpty { PlanEditsBlock(entry: entry, answer: answer) }
+                if let proposal = answer.settings, !proposal.isEmpty { SettingsBlock(entry: entry, proposal: proposal) }
                 if let sources = answer.sources, !sources.isEmpty { Text(sources.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
                 if let confidence = answer.confidence { Text("Confidence " + confidence.rawValue).font(.caption).foregroundStyle(.secondary) }
                 if let usage = entry.usage { Text(ChatEntryView.caption(usage)).font(.caption2).foregroundStyle(.secondary) }
             }
+        case .plan(let plan, let adopted):
+            card { PlanCard(entry: entry, plan: plan, adopted: adopted) }
         case .referral:
             card {
                 Label("That's one for a clinician", systemImage: "stethoscope").font(.headline)
@@ -408,6 +413,62 @@ struct FoodCard: View {
             FoodItemEditor(item: item) { updated in
                 if let index = response.items.firstIndex(where: { $0.id == item.id }) { response.items[index] = updated }
                 if logged { session.updateLogged(entry: entry, response: response) }
+            }
+        }
+    }
+}
+
+/// A plan the coach transcribed from your message or file, ready to adopt.
+struct PlanCard: View {
+    let entry: ChatEntry
+    let plan: PlanResponse
+    let adopted: Bool
+    @EnvironmentObject private var session: CompanionSession
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(plan.name, systemImage: "list.bullet.clipboard").font(.headline)
+            if !plan.goal.isEmpty { Text(plan.goal).font(.caption).foregroundStyle(.secondary) }
+            if let rationale = plan.rationale { Text(rationale).font(.caption).foregroundStyle(.secondary) }
+            ForEach(Array((plan.weeks.first?.days ?? []).enumerated()), id: \.offset) { _, day in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][max(0, min(6, day.weekday - 1))] + " · " + day.focus).font(.subheadline.weight(.semibold))
+                    Text(day.exercises.map { "\($0.name) \($0.sets.count)×\($0.sets.first?.label ?? "—")" }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if plan.weeks.count > 1 { Text("\(plan.weeks.count) weeks").font(.caption2).foregroundStyle(.secondary) }
+            if let usage = entry.usage { Text(ChatEntryView.caption(usage)).font(.caption2).foregroundStyle(.secondary) }
+            HStack {
+                if adopted {
+                    Label("In use", systemImage: "checkmark.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                } else {
+                    Button("Use this plan") { session.adoptPlan(entry: entry, plan: plan) }
+                        .buttonStyle(.borderedProminent).tint(Color(hex: "#0a84ff")).font(.subheadline)
+                }
+                Spacer()
+                Button("Update goal") { router.goalDraft = plan.goal.isEmpty ? plan.name : plan.goal }.font(.caption)
+            }
+        }
+    }
+}
+
+/// Goal and target changes a coach reply proposed, with Apply.
+struct SettingsBlock: View {
+    let entry: ChatEntry
+    let proposal: SettingsProposal
+    @EnvironmentObject private var session: CompanionSession
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Divider().overlay(Color.white.opacity(0.15))
+            Label(proposal.reason ?? "Suggested settings", systemImage: "slider.horizontal.3").font(.subheadline.weight(.semibold))
+            ForEach(proposal.lines, id: \.self) { Label($0, systemImage: "arrow.right").font(.caption).foregroundStyle(.secondary) }
+            if entry.settingsApplied == true {
+                Label("Applied", systemImage: "checkmark.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green)
+            } else {
+                Button("Apply settings") { session.applySettings(entry: entry) }
+                    .buttonStyle(.borderedProminent).tint(Color(hex: "#0a84ff")).font(.subheadline)
             }
         }
     }

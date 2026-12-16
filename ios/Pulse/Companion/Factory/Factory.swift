@@ -56,7 +56,7 @@ enum PromptFactory {
         let system = """
         \(preamble)
         rid: \(rid)
-        Task: you are this user's coach, in an ongoing conversation about their training, plan, readiness, vitals, food balance and the decisions you've made together. The context carries the goal and deadline, today's briefing, readiness and its inputs, sleep, load, weight trend, hydration, today's intake, the plan and today's routine, recent sessions and the last turns. Talk like a good coach: direct, warm, specific, using their numbers. When the user asks for or agrees to a concrete change to the plan, put it in "plan_edits" (ops: set-reps value number, set-load value string, set-rest value seconds, add-set, remove-set set_index, replace-exercise value new name, remove-exercise, add-exercise value {"name","sets":[{"reps","rest_s","load"}]}, move-day value weekday, note value string; "week" and "weekday" from the plan in the context; exercise names exactly as listed) and summarise them in "plan_note"; the app applies them only when the user taps Apply. Propose edits, don't assume them. "headline" is your main reply in one or two sentences, "points" up to five short lines with the reasoning or next steps. If the user wants to log food, point them to the Food tab in one line (kind "answer"). Medical questions get kind "medical-referral"; unrelated topics get kind "off-topic".
+        Task: you are this user's coach, in an ongoing conversation about their training, plan, readiness, vitals, food balance and the decisions you've made together. The context carries the goal and deadline, today's briefing, readiness and its inputs, sleep, load, weight trend, hydration, today's intake, the plan and today's routine, recent sessions and the last turns. Talk like a good coach: direct, warm, specific, using their numbers. When the user asks for or agrees to a concrete change to the plan, put it in "plan_edits" (ops: set-reps value number, set-load value string, set-rest value seconds, add-set, remove-set set_index, replace-exercise value new name, remove-exercise, add-exercise value {"name","sets":[{"reps","rest_s","load"}]}, move-day value weekday, note value string; "week" and "weekday" from the plan in the context; exercise names exactly as listed) and summarise them in "plan_note"; the app applies them only when the user taps Apply. Propose edits, don't assume them. Likewise, when the vitals or the user's feedback call for changing the goal, deadline, target weight, daily calorie offset, protein per kg, activity factor or sleep need, put the new values in "settings" with a one-line "reason"; the app applies them only when the user taps Apply. Current values are in the context. "headline" is your main reply in one or two sentences, "points" up to five short lines with the reasoning or next steps. If the user wants to log food, point them to the Food tab in one line (kind "answer"). Medical questions get kind "medical-referral"; unrelated topics get kind "off-topic".
         Schema: \(Contracts.schemaText("answer"))
         """
         return assemble(system: system, context: context.json(), user: text, attachmentText: attachmentText)
@@ -80,6 +80,29 @@ enum PromptFactory {
         Schema: \(Contracts.schemaText("answer"))
         """
         return assemble(system: system, context: context.json(), user: "Today's briefing.", attachmentText: nil)
+    }
+
+    /// A plan the user already has, pasted or attached, transcribed into the contract.
+    static func planImportPrompt(rid: String, context: CompanionContext, text: String, attachmentText: String?) -> String {
+        let system = """
+        \(preamble)
+        rid: \(rid)
+        Task: the user is giving you their own training plan, in the message or the attached text. Transcribe it faithfully into the schema: keep the exercise names, sets, reps (or seconds/minutes), loads and rests as written; do not invent exercises or change the structure. Map day labels to weekdays 1 Monday to 7 Sunday (Day 1 → Monday, Day 2 → Tuesday, and so on, unless the document names weekdays). Group into weeks if the document does; otherwise one week. Take "name" from the document's title, "goal" from the document or the user's stated goal, and in "rationale" say in one sentence what you kept and anything you could not place.
+        Shape, exactly: {"rid":"…","kind":"plan","name":"…","goal":"…","rationale":"…","weeks":[{"days":[{"weekday":1,"focus":"…","exercises":[{"name":"…","sets":[{"reps":10,"load":"…","rest_s":90}]}]}]}]}
+        Schema: \(Contracts.schemaText("plan"))
+        """
+        return assemble(system: system, context: context.json(), user: text.isEmpty ? "Here is my plan." : text, attachmentText: attachmentText)
+    }
+
+    /// True when a coach message is handing over a plan rather than asking a question.
+    static func looksLikePlanImport(_ text: String, hasDocument: Bool) -> Bool {
+        let lower = text.lowercased()
+        let cues = ["my plan", "this plan", "current plan", "my program", "my programme", "my routine", "workout plan", "training plan", "import", "use this", "here is my", "here's my", "follow this", "load this"]
+        if hasDocument { return cues.contains(where: lower.contains) || lower.contains("plan") || lower.contains("workout") || lower.contains("program") || text.count < 60 }
+        // Pasted plans: several lines with sets or reps.
+        let lines = text.split(separator: "\n").count
+        let setsLike = lower.contains("x") && (lower.contains("reps") || lower.contains("sets") || lower.range(of: #"\d+\s*[x×]\s*\d+"#, options: .regularExpression) != nil)
+        return cues.contains(where: lower.contains) && (lines >= 3 || setsLike)
     }
 
     static func planPrompt(rid: String, context: CompanionContext, text: String) -> String {

@@ -7,6 +7,7 @@ import WidgetKit
 final class AppRouter: ObservableObject {
     @Published var tab = 0
     @Published var coachDraft: String?
+    @Published var goalDraft: String?
 }
 
 /// The coach conversation, kept apart from the food chat.
@@ -113,6 +114,9 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showGoal) { GoalSetupView(onPlan: { planText = $0; router.tab = 3 }).environmentObject(store).environmentObject(model) }
+        .sheet(item: Binding(get: { router.goalDraft.map { PlanSeed(text: $0) } }, set: { router.goalDraft = $0?.text })) { seed in
+            GoalSetupView(initialText: seed.text).environmentObject(store).environmentObject(model)
+        }
         .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { seed in
             PlanCreateView(initialPrompt: seed.text).environmentObject(plans).environmentObject(session)
         }

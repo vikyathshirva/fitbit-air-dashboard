@@ -7,6 +7,7 @@ struct GoalSetupView: View {
     @EnvironmentObject private var model: HealthModel
     @Environment(\.dismiss) private var dismiss
     var onPlan: ((String) -> Void)?
+    var initialText: String?
     @State private var kind: Goal.Kind = .cut
     @State private var text = ""
     @State private var deadline = Calendar.current.date(byAdding: .weekOfYear, value: 12, to: .now)!
@@ -59,7 +60,11 @@ struct GoalSetupView: View {
                 }
             }
             .onAppear {
-                if let goal = Goal.load() {
+                if let initialText, !initialText.isEmpty {
+                    text = initialText
+                    kind = guessKind(initialText)
+                    if let goal = Goal.load() { deadline = goal.deadline; weight = goal.startWeightKg.map { String(format: "%g", $0) } ?? ""; target = goal.targetWeightKg.map { String(format: "%g", $0) } ?? "" }
+                } else if let goal = Goal.load() {
                     kind = goal.kind; text = goal.text; deadline = goal.deadline
                     weight = goal.startWeightKg.map { String(format: "%g", $0) } ?? ""
                     target = goal.targetWeightKg.map { String(format: "%g", $0) } ?? ""

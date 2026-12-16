@@ -37,6 +37,21 @@ final class CompanionTests: XCTestCase {
         }
     }
 
+    func testCoachReplyCarriesSettings() throws {
+        let reply = #"{"rid":"a","kind":"answer","headline":"Let's ease the deficit.","settings":{"kcal_offset":-300,"protein_g_per_kg":1.8,"deadline":"2027-03-31","reason":"Weight dropping too fast"}}"#
+        let answer = try PromptFactory.decode(reply, as: AnswerResponse.self)
+        XCTAssertEqual(answer.settings?.lines.count, 3)
+        XCTAssertFalse(answer.settings!.isEmpty)
+    }
+
+    func testPlanImportDetection() {
+        XCTAssertTrue(PromptFactory.looksLikePlanImport("here is my current plan", hasDocument: true))
+        XCTAssertTrue(PromptFactory.looksLikePlanImport("", hasDocument: true))
+        XCTAssertTrue(PromptFactory.looksLikePlanImport("use this plan: Day 1 squat 3x8\nbench 3x10\nrow 3x10", hasDocument: false))
+        XCTAssertFalse(PromptFactory.looksLikePlanImport("how was my sleep this week?", hasDocument: false))
+        XCTAssertFalse(PromptFactory.looksLikePlanImport("what do you think of my plan", hasDocument: false))
+    }
+
     func testExerciseLibraryMatches() {
         XCTAssertGreaterThan(ExerciseLibrary.entries.count, 800)
         XCTAssertEqual(ExerciseLibrary.match("Goblet squat")?.name, "Goblet Squat")
