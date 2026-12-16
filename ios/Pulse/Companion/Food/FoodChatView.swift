@@ -55,6 +55,9 @@ struct FoodChatView: View {
                     .onChange(of: session.entries.count) { _, _ in
                         if let last = session.entries.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
+                    .onAppear {
+                        if let last = visibleEntries.last { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { proxy.scrollTo(last.id, anchor: .bottom) } }
+                    }
                     .onChange(of: jumpTo) { _, id in
                         guard let id else { return }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { withAnimation { proxy.scrollTo(id, anchor: .top) }; jumpTo = nil }

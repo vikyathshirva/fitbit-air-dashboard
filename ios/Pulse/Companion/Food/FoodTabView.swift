@@ -19,6 +19,6 @@ struct FoodTabView: View {
                 .padding(20)
                 .accessibilityLabel("Log food")
             }
-            .sheet(isPresented: $showChat) { FoodChatView(asSheet: true).environmentObject(session) }
+            .sheet(isPresented: $showChat) { FoodChatView(asSheet: true, freshStart: true).environmentObject(session) }
     }
 }
