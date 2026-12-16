@@ -139,6 +139,14 @@ final class WatchBridge: NSObject, ObservableObject, WKScriptMessageHandler, WCS
         DispatchQueue.main.asyncAfter(deadline: .now() + 25, execute: work)
     }
 
+    // MARK: Native → watch
+
+    /// Today's picture for the watch's pages; replaced each time, latest wins.
+    func pushContext(_ context: [String: Any]) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isPaired, WCSession.default.isWatchAppInstalled else { return }
+        try? WCSession.default.updateApplicationContext(context)
+    }
+
     // MARK: Native → web view
 
     private func reject(_ id: Int, _ message: String) {

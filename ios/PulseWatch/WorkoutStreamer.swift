@@ -11,6 +11,8 @@ final class WorkoutStreamer: NSObject, ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var isBusy = false
     @Published private(set) var statusText = "Open Pulse on your iPhone and choose Watch."
+    /// Today's picture from the phone: score, food, goal, routine, live zone.
+    @Published private(set) var companion: [String: Any] = [:]
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -179,7 +181,14 @@ extension WorkoutStreamer: HKLiveWorkoutBuilderDelegate {
 }
 
 extension WorkoutStreamer: WCSessionDelegate {
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
+    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        let context = session.receivedApplicationContext
+        DispatchQueue.main.async { if !context.isEmpty { self.companion = context } }
+    }
+
+    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        DispatchQueue.main.async { self.companion = applicationContext }
+    }
 
     func sessionReachabilityDidChange(_ session: WCSession) {
         phoneReachable = session.isReachable

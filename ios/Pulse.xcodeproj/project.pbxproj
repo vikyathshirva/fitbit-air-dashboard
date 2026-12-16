@@ -12,6 +12,7 @@
 		10D7986214B90E7EAD53E6AD /* Metrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BD6330A35B1EB5D2048FCE5 /* Metrics.swift */; };
 		117EF885644414C13D8A393F /* HealthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16651E62FBABF83940794504 /* HealthStore.swift */; };
 		12D05E4C9B0EF8EE0DA3EFDE /* DayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FBE4F75441B55B7B6F0602D /* DayView.swift */; };
+		14DDDCA14A5E9F6F0F7A81BE /* WatchVitals.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2848326E221DD56B769B824 /* WatchVitals.swift */; };
 		16410040132488DD5E7B1E72 /* CompanionWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DE87982E6EAAC33A8E5E65C /* CompanionWidgets.swift */; };
 		18499B99AF84184963376190 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 481C569B7C9AB8DC061667C6 /* PrivacyInfo.xcprivacy */; };
 		1A842C32B94FCDF9A1B284EC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8B04579371793B1D26E1EBAD /* PrivacyInfo.xcprivacy */; };
@@ -221,6 +222,7 @@
 		EC76C938658C5597B2C81B14 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F050510A14AF1ECFAAF26213 /* Factory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Factory.swift; sourceTree = "<group>"; };
 		F1AC632178952F9B97461361 /* PulseLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseLiveActivity.swift; sourceTree = "<group>"; };
+		F2848326E221DD56B769B824 /* WatchVitals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchVitals.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -356,6 +358,7 @@
 				0996F88FAB6809D87E10955B /* ContentView.swift */,
 				EC76C938658C5597B2C81B14 /* PrivacyInfo.xcprivacy */,
 				CD81385556ECF1773F396A37 /* PulseWatchApp.swift */,
+				F2848326E221DD56B769B824 /* WatchVitals.swift */,
 				E80329DC3A8DAC42029E7808 /* WorkoutStreamer.swift */,
 			);
 			path = PulseWatch;
@@ -598,6 +601,7 @@
 			files = (
 				5A4D5E1C0B4D4838CF4BE88B /* ContentView.swift in Sources */,
 				88B281710F31F9AD6B261B32 /* PulseWatchApp.swift in Sources */,
+				14DDDCA14A5E9F6F0F7A81BE /* WatchVitals.swift in Sources */,
 				86B554E3B513DB11CEC1EF8A /* WorkoutStreamer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

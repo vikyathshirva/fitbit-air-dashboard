@@ -134,6 +134,39 @@ struct RootView: View {
 
 struct PlanSeed: Identifiable { var text: String; var id: String { text } }
 
+/// Merges the companion picture with the live session state and pushes it to the watch.
+final class WatchContext {
+    static let shared = WatchContext()
+    var push: (([String: Any]) -> Void)?
+    private var companion: [String: Any] = [:]
+    private var live: [String: Any] = [:]
+    private var lastPush = Date.distantPast
+
+    func update(score: Int?, band: String, reason: String, intake: Double, remaining: Double?, protein: Double, proteinTarget: Double?, goal: String?, goalDays: Int?, routine: String?) {
+        var next: [String: Any] = ["band": band, "reason": reason, "intake": intake, "protein": protein]
+        if let score { next["gtg"] = score }
+        if let remaining { next["remaining"] = remaining }
+        if let proteinTarget { next["proteinTarget"] = proteinTarget }
+        if let goal { next["goal"] = goal }
+        if let goalDays { next["goalDays"] = goalDays }
+        if let routine { next["routine"] = routine }
+        companion = next
+        send(force: true)
+    }
+
+    func updateLive(zoneName: String, zoneColor: String, recording: Bool, tracked: Double, kcal: Double?) {
+        live = ["zoneName": zoneName, "zoneColor": zoneColor, "recording": recording, "tracked": tracked]
+        if let kcal { live["kcal"] = kcal }
+        send(force: false)
+    }
+
+    private func send(force: Bool) {
+        guard force || Date().timeIntervalSince(lastPush) >= 5 else { return }
+        lastPush = Date()
+        push?(companion.merging(live) { $1 })
+    }
+}
+
 extension RootView {
     /// The GTG and Food widgets read this from the App Group.
     func publishWidgets() {
@@ -146,6 +179,10 @@ extension RootView {
                              goalText: Goal.load()?.text, goalDaysLeft: Goal.load()?.daysLeft, updated: .now).save()
         WidgetCenter.shared.reloadTimelines(ofKind: "PulseGTGWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "PulseFoodWidget")
+        WatchContext.shared.update(score: gtg.confidence == .low && gtg.hrv == nil && gtg.sleep == nil && gtg.load == nil ? nil : Int(gtg.score),
+                                   band: gtg.band.rawValue, reason: gtg.reason, intake: balance.intake, remaining: balance.remaining,
+                                   protein: balance.protein, proteinTarget: balance.proteinTarget, goal: Goal.load()?.text, goalDays: Goal.load()?.daysLeft,
+                                   routine: plans.routine().map { $0.day.focus + ": " + $0.exercises.map(\.name).prefix(3).joined(separator: ", ") })
     }
 }
 

@@ -41,6 +41,7 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         guard type == "live", let snapshot = decode(body) else { return }
         UIApplication.shared.isIdleTimerDisabled = snapshot.recording
         trackSets(snapshot.rest)
+        WatchContext.shared.updateLive(zoneName: snapshot.zoneName, zoneColor: snapshot.zoneColor, recording: snapshot.recording, tracked: snapshot.tracked, kcal: snapshot.kcal)
         UserDefaults.standard.set(["mode": snapshot.restMode ?? "adaptive", "cap": snapshot.restCap ?? 150, "target": snapshot.restTarget ?? 110], forKey: "companion.restSettings")
         NotificationCenter.default.post(name: .companionLive, object: nil, userInfo: [
             "bpm": snapshot.bpm as Any, "recording": snapshot.recording, "paused": snapshot.paused, "connected": snapshot.connected,
