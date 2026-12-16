@@ -101,13 +101,22 @@ struct FoodChatView: View {
             .sheet(isPresented: $showSettings) { CompanionSettingsView() }
             .sheet(isPresented: $showCamera) { CameraPicker { image in attachments.append(.image(image, name: "Camera")) } }
             .photosPicker(isPresented: $showPhotos, selection: $photoItem, matching: .images)
-            .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf]) { result in
-                if case .success(let url) = result {
-                    let copy = FileManager.default.temporaryDirectory.appendingPathComponent(url.lastPathComponent)
-                    _ = url.startAccessingSecurityScopedResource()
+            .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf, .plainText, .utf8PlainText, .text, .json, .commaSeparatedText, .rtf, .image, .heic, .jpeg, .png], allowsMultipleSelection: true) { result in
+                guard case .success(let urls) = result else { return }
+                for url in urls {
+                    let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent)
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     try? FileManager.default.removeItem(at: copy)
-                    if (try? FileManager.default.copyItem(at: url, to: copy)) != nil { attachments.append(.pdf(copy)) }
-                    url.stopAccessingSecurityScopedResource()
+                    guard (try? FileManager.default.copyItem(at: url, to: copy)) != nil else { continue }
+                    let ext = copy.pathExtension.lowercased()
+                    if ext == "pdf" {
+                        attachments.append(.pdf(copy))
+                    } else if ["jpg", "jpeg", "png", "heic", "heif", "gif", "webp"].contains(ext), let data = try? Data(contentsOf: copy), let image = UIImage(data: data) {
+                        attachments.append(.image(image, name: url.lastPathComponent))
+                    } else {
+                        attachments.append(.textFile(copy))
+                    }
                 }
             }
             .onChange(of: photoItem) { _, item in
@@ -145,7 +154,7 @@ struct FoodChatView: View {
             Text(session.scope == .coach ? "Talk to your coach" : "What did you eat?").font(.title3.weight(.semibold))
             Text(session.scope == .coach
                  ? "Training, the plan, readiness, sleep, weight, how the week is going. The coach sees your goal, today's briefing and your numbers. Food logging lives in the Food tab."
-                 : "Type it, or add a photo of a label or menu, or a PDF. It's logged straight away; tap an item to fix a portion, Undo to take it back. Food questions are fine too: \"what should I have for dinner to hit my protein?\" Replies are estimates.")
+                 : "Type it, or add a photo of a label or menu, or a file: PDF, text, Markdown, CSV. It's logged straight away; tap an item to fix a portion, Undo to take it back. Food questions are fine too: \"what should I have for dinner to hit my protein?\" Replies are estimates.")
                 .font(.footnote).foregroundStyle(.secondary)
             Text(session.provider is ShortcutProvider
                  ? "Uses your ChatGPT subscription through the Pulse Ask shortcut. Set it up once in Settings."
@@ -193,7 +202,7 @@ struct FoodChatView: View {
                 Menu {
                     Button { showPhotos = true } label: { Label("Photo library", systemImage: "photo") }
                     Button { showCamera = true } label: { Label("Camera", systemImage: "camera") }
-                    Button { showFiles = true } label: { Label("PDF", systemImage: "doc") }
+                    Button { showFiles = true } label: { Label("Files", systemImage: "doc") }
                 } label: {
                     Image(systemName: "plus")
                         .font(.body.weight(.semibold))
