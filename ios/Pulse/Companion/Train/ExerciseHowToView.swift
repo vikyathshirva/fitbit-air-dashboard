@@ -16,17 +16,20 @@ struct ExerciseHowToView: View {
             if let entry {
                 HStack(spacing: 8) {
                     ForEach(entry.imageURLs.prefix(2), id: \.self) { url in
-                        AsyncImage(url: url) { phase in
-                            switch phase {
-                            case .success(let image): image.resizable().scaledToFill()
-                            case .failure: Image(systemName: "photo").foregroundStyle(.secondary)
-                            default: ProgressView()
+                        // The photo fills a fixed box and is clipped to it, so wide images never spill out.
+                        Color.white.opacity(0.06)
+                            .frame(height: 150)
+                            .overlay {
+                                AsyncImage(url: url) { phase in
+                                    switch phase {
+                                    case .success(let image): image.resizable().scaledToFill()
+                                    case .failure: Image(systemName: "photo").foregroundStyle(.secondary)
+                                    default: ProgressView()
+                                    }
+                                }
                             }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 150)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .contentShape(RoundedRectangle(cornerRadius: 10))
                     }
                 }
                 HStack(spacing: 6) {
