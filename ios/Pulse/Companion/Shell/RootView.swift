@@ -72,7 +72,7 @@ struct RootView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showGoal = true }
             }
         }
-        .sheet(isPresented: $showGoal) { GoalSetupView(onPlan: { planText = $0; tab = 3 }) }
+        .sheet(isPresented: $showGoal) { GoalSetupView(onPlan: { planText = $0; tab = 3 }).environmentObject(store).environmentObject(model) }
         .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { seed in
             PlanCreateView(initialPrompt: seed.text).environmentObject(plans).environmentObject(session)
         }
