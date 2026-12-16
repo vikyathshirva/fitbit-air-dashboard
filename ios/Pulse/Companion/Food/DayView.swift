@@ -8,7 +8,7 @@ struct DayView: View {
     @EnvironmentObject private var store: FoodStore
     @EnvironmentObject private var session: CompanionSession
     @Environment(\.dismiss) private var dismiss
-    @State private var period = 0          // 0 day, 1 week
+    @State private var period = 0          // 0 day, 1 week, 2 month, 3 three months, 4 year
     @State private var day = Date()
     @State private var weekMetric = 0      // 0 intake, 1 protein
     @State private var showProfile = false
@@ -20,10 +20,10 @@ struct DayView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Picker("Period", selection: $period) { Text("Day").tag(0); Text("Week").tag(1) }
+                    Picker("Period", selection: $period) { Text("D").tag(0); Text("W").tag(1); Text("M").tag(2); Text("3M").tag(3); Text("Y").tag(4) }
                         .pickerStyle(.segmented)
                     dateRow
-                    if period == 0 { dayContent } else { weekContent }
+                    if period == 0 { dayContent } else { rangeContent }
                     Text("Estimates. Burn is resting energy for the day so far plus the extra energy of Pulse sessions.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -56,16 +56,57 @@ struct DayView: View {
         .foregroundStyle(.white)
     }
 
+    private var rangeDays: Int { [1, 7, 30, 91, 365][period] }
+
     private func shift(_ direction: Int) {
-        let step = period == 0 ? 1 : 7
-        day = min(Date(), Calendar.current.date(byAdding: .day, value: direction * step, to: day)!)
+        day = min(Date(), Calendar.current.date(byAdding: .day, value: direction * rangeDays, to: day)!)
     }
 
-    private var weekDays: [Date] { (0..<7).reversed().map { Calendar.current.date(byAdding: .day, value: -$0, to: day)! } }
+    private var rangeStart: Date { Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: -(rangeDays - 1), to: day)!) }
 
     private var weekLabel: String {
-        let first = weekDays.first!, last = weekDays.last!
-        return first.formatted(.dateTime.day()) + "–" + last.formatted(.dateTime.day().month(.abbreviated))
+        let first = rangeStart, last = day
+        if period == 4 { return first.formatted(.dateTime.month(.abbreviated).year()) + " – " + last.formatted(.dateTime.month(.abbreviated).year()) }
+        return first.formatted(.dateTime.day().month(.abbreviated)) + " – " + last.formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    /// One chart point: a day, a week or a month, averaged over the days that have meals.
+    private struct Bucket: Identifiable {
+        var start: Date
+        var label: String
+        var intake: Double
+        var protein: Double
+        var loggedDays: Int
+        var id: Date { start }
+    }
+
+    private func buckets() -> [Bucket] {
+        let calendar = Calendar.current
+        let totals = store.dailyTotals(from: rangeStart, to: calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: day))!)
+        let days = (0..<rangeDays).reversed().map { calendar.date(byAdding: .day, value: -$0, to: calendar.startOfDay(for: day))! }
+        func key(_ date: Date) -> Date {
+            switch period {
+            case 3: return calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date))!
+            case 4: return calendar.date(from: calendar.dateComponents([.year, .month], from: date))!
+            default: return date
+            }
+        }
+        var grouped: [Date: [Date]] = [:]
+        for date in days { grouped[key(date), default: []].append(date) }
+        return grouped.keys.sorted().map { start in
+            let members = grouped[start]!
+            let logged = members.compactMap { totals[Meal.dayKey($0)] }
+            let count = max(1, logged.count)
+            let label: String
+            switch period {
+            case 1: label = start.formatted(.dateTime.weekday(.narrow))
+            case 2: label = start.formatted(.dateTime.day())
+            case 3: label = start.formatted(.dateTime.day().month(.abbreviated))
+            default: label = start.formatted(.dateTime.month(.narrow))
+            }
+            return Bucket(start: start, label: label, intake: logged.reduce(0) { $0 + $1.intake } / Double(count),
+                          protein: logged.reduce(0) { $0 + $1.protein } / Double(count), loggedDays: logged.count)
+        }
     }
 
     // MARK: Day
@@ -193,53 +234,56 @@ struct DayView: View {
         }
     }
 
-    // MARK: Week
+    // MARK: Week, month, three months, year
 
-    private var weekContent: some View {
-        let days = weekDays
-        let rows = days.map { (date: $0, balance: store.balance(on: $0), logged: !store.meals(on: $0).isEmpty) }
-        let logged = rows.filter(\.logged)
+    private var rangeContent: some View {
+        let points = buckets()
+        let logged = points.filter { $0.loggedDays > 0 }
         let target = store.profile.kcalTarget
         let proteinTarget = store.profile.proteinTarget
-        let avgIntake = logged.isEmpty ? 0 : logged.reduce(0) { $0 + $1.balance.intake } / Double(logged.count)
-        let avgProtein = logged.isEmpty ? 0 : logged.reduce(0) { $0 + $1.balance.protein } / Double(logged.count)
+        let totalDays = logged.reduce(0) { $0 + $1.loggedDays }
+        let avgIntake = totalDays == 0 ? 0 : logged.reduce(0) { $0 + $1.intake * Double($1.loggedDays) } / Double(totalDays)
+        let avgProtein = totalDays == 0 ? 0 : logged.reduce(0) { $0 + $1.protein * Double($1.loggedDays) } / Double(totalDays)
+        let unit = period == 3 ? "week" : period == 4 ? "month" : "day"
         return VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 if weekMetric == 0 {
-                    if let target, !logged.isEmpty {
+                    if let target, totalDays > 0 {
                         let delta = avgIntake - target
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("\(Int(abs(delta).rounded()))").font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
                             Text("kcal \(delta >= 0 ? "over" : "under") target per day (avg)").font(.subheadline).foregroundStyle(.secondary)
                         }
-                        Text(delta > 150 ? "Intake has trended above your target this week. Look for patterns, like weekends or late snacks."
+                        Text(delta > 150 ? "Intake has trended above your target. Look for patterns, like weekends or late snacks."
                              : delta < -300 ? "Intake has run well under target. Make sure you are fuelling your sessions."
-                             : "Intake has stayed close to your target this week.").font(.subheadline).foregroundStyle(.secondary)
+                             : "Intake has stayed close to your target.").font(.subheadline).foregroundStyle(.secondary)
                     } else {
-                        Text(logged.isEmpty ? "No data" : "\(Int(avgIntake.rounded()))").font(.system(size: 44, weight: .bold, design: .rounded))
-                        Text(logged.isEmpty ? "Log meals to see the week." : "kcal per day (avg) · set a target in settings").font(.subheadline).foregroundStyle(.secondary)
+                        Text(totalDays == 0 ? "No data" : "\(Int(avgIntake.rounded()))").font(.system(size: 44, weight: .bold, design: .rounded))
+                        Text(totalDays == 0 ? "Log meals to see this period." : "kcal per day (avg) · set a target in settings").font(.subheadline).foregroundStyle(.secondary)
                     }
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(logged.isEmpty ? "No data" : "\(Int(avgProtein.rounded()))").font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
-                        if !logged.isEmpty { Text("g protein per day (avg)").font(.subheadline).foregroundStyle(.secondary) }
+                        Text(totalDays == 0 ? "No data" : "\(Int(avgProtein.rounded()))").font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                        if totalDays > 0 { Text("g protein per day (avg)").font(.subheadline).foregroundStyle(.secondary) }
                     }
-                    if let proteinTarget, !logged.isEmpty {
+                    if let proteinTarget, totalDays > 0 {
                         Text(avgProtein >= proteinTarget * 0.9 ? "You've kept protein near target. Consistency is what supports muscle and recovery."
                              : "Protein has run under target on most days; add a protein source to each meal.").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
+                Text("\(totalDays) of \(rangeDays) days logged · one bar per \(unit)").font(.caption2).foregroundStyle(.secondary)
             }
             Chart {
-                ForEach(rows, id: \.date) { row in
+                ForEach(points) { point in
                     if weekMetric == 0 {
-                        BarMark(x: .value("Day", row.date, unit: .day), y: .value("kcal", row.logged ? row.balance.intake : 0))
-                            .foregroundStyle(target.map { row.balance.intake > $0 ? Color.orange : Color(hex: "#41c6ff") } ?? Color(hex: "#41c6ff"))
-                            .cornerRadius(8)
-                    } else if row.logged {
-                        LineMark(x: .value("Day", row.date, unit: .day), y: .value("g", row.balance.protein)).foregroundStyle(Color(hex: "#ffb73e")).interpolationMethod(.linear)
-                        PointMark(x: .value("Day", row.date, unit: .day), y: .value("g", row.balance.protein))
-                            .foregroundStyle(proteinTarget.map { abs(row.balance.protein - $0) <= $0 * 0.15 ? Color.green : Color(hex: "#ffb73e") } ?? Color(hex: "#ffb73e"))
+                        BarMark(x: .value("When", point.label), y: .value("kcal", point.loggedDays > 0 ? point.intake : 0))
+                            .foregroundStyle(target.map { point.intake > $0 ? Color.orange : Color(hex: "#41c6ff") } ?? Color(hex: "#41c6ff"))
+                            .cornerRadius(period == 2 ? 2 : 6)
+                    } else if point.loggedDays > 0 {
+                        LineMark(x: .value("When", point.label), y: .value("g", point.protein)).foregroundStyle(Color(hex: "#ffb73e"))
+                        PointMark(x: .value("When", point.label), y: .value("g", point.protein))
+                            .foregroundStyle(proteinTarget.map { abs(point.protein - $0) <= $0 * 0.15 ? Color.green : Color(hex: "#ffb73e") } ?? Color(hex: "#ffb73e"))
+                            .symbolSize(period == 2 ? 14 : 30)
                     }
                 }
                 if weekMetric == 0, let target {
@@ -250,17 +294,19 @@ struct DayView: View {
                     RectangleMark(yStart: .value("Low", proteinTarget * 0.9), yEnd: .value("High", proteinTarget * 1.2)).foregroundStyle(Color.green.opacity(0.15))
                 }
             }
-            .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: period == 2 ? 6 : period == 3 ? 7 : 12)) { _ in AxisValueLabel() }
+            }
             .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) }
             .frame(height: 200)
             Picker("Metric", selection: $weekMetric) { Text("Intake").tag(0); Text("Protein").tag(1) }.pickerStyle(.segmented)
             VStack(spacing: 0) {
-                ForEach(rows.reversed(), id: \.date) { row in
+                ForEach(points.reversed()) { point in
                     HStack {
-                        Text(row.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))).font(.subheadline)
+                        Text(rowLabel(point)).font(.subheadline)
                         Spacer()
-                        Text(row.logged ? (weekMetric == 0 ? "\(Int(row.balance.intake.rounded())) kcal" : "\(Int(row.balance.protein.rounded())) g") : "—")
-                            .font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(row.logged ? .white : .secondary)
+                        Text(point.loggedDays > 0 ? (weekMetric == 0 ? "\(Int(point.intake.rounded())) kcal" : "\(Int(point.protein.rounded())) g") : "—")
+                            .font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(point.loggedDays > 0 ? .white : .secondary)
                     }
                     .padding(.vertical, 10)
                     Divider().overlay(Color.white.opacity(0.08))
@@ -268,6 +314,14 @@ struct DayView: View {
             }
             .padding(.horizontal, 14)
             .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+        }
+    }
+
+    private func rowLabel(_ point: Bucket) -> String {
+        switch period {
+        case 3: return "Week of " + point.start.formatted(.dateTime.day().month(.abbreviated))
+        case 4: return point.start.formatted(.dateTime.month(.wide).year())
+        default: return point.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         }
     }
 }

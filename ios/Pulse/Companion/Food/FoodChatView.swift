@@ -362,27 +362,41 @@ struct FoodCard: View {
     }
 }
 
-/// An iMessage-style bubble with a small tail on one side.
+/// An iMessage-style bubble: one outline, with the tail grown out of the
+/// bottom corner on its side so nothing overlaps or notches.
 struct Bubble: Shape {
     enum Tail { case left, right }
     var tail: Tail
 
     func path(in rect: CGRect) -> Path {
-        let radius: CGFloat = 18
-        var path = Path(roundedRect: rect, cornerRadius: radius)
-        var tailPath = Path()
+        let r: CGFloat = min(18, rect.height / 2)
+        var p = Path()
         if tail == .right {
-            tailPath.move(to: CGPoint(x: rect.maxX - radius, y: rect.maxY))
-            tailPath.addQuadCurve(to: CGPoint(x: rect.maxX + 5, y: rect.maxY), control: CGPoint(x: rect.maxX - 2, y: rect.maxY - 1))
-            tailPath.addQuadCurve(to: CGPoint(x: rect.maxX - 2, y: rect.maxY - 10), control: CGPoint(x: rect.maxX - 1, y: rect.maxY - 4))
+            p.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+            p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.minY + r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - 11))
+            // Tail: a soft flick out to the right, back in along the bottom.
+            p.addQuadCurve(to: CGPoint(x: rect.maxX + 6, y: rect.maxY), control: CGPoint(x: rect.maxX + 1, y: rect.maxY - 3))
+            p.addQuadCurve(to: CGPoint(x: rect.maxX - 9, y: rect.maxY), control: CGPoint(x: rect.maxX - 2, y: rect.maxY + 1))
+            p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+            p.addArc(center: CGPoint(x: rect.minX + r, y: rect.maxY - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
+            p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+            p.addArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
         } else {
-            tailPath.move(to: CGPoint(x: rect.minX + radius, y: rect.maxY))
-            tailPath.addQuadCurve(to: CGPoint(x: rect.minX - 5, y: rect.maxY), control: CGPoint(x: rect.minX + 2, y: rect.maxY - 1))
-            tailPath.addQuadCurve(to: CGPoint(x: rect.minX + 2, y: rect.maxY - 10), control: CGPoint(x: rect.minX + 1, y: rect.maxY - 4))
+            p.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+            p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.minY + r), radius: r, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+            p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.maxY - r), radius: r, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
+            p.addLine(to: CGPoint(x: rect.minX + 9, y: rect.maxY))
+            p.addQuadCurve(to: CGPoint(x: rect.minX - 6, y: rect.maxY), control: CGPoint(x: rect.minX + 2, y: rect.maxY + 1))
+            p.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - 11), control: CGPoint(x: rect.minX - 1, y: rect.maxY - 3))
+            p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+            p.addArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
         }
-        tailPath.closeSubpath()
-        path.addPath(tailPath)
-        return path
+        p.closeSubpath()
+        return p
     }
 }
 

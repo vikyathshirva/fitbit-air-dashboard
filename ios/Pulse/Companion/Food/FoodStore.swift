@@ -81,6 +81,20 @@ final class FoodStore: ObservableObject {
         }
     }
 
+    struct DayTotal { var intake = 0.0; var protein = 0.0; var carbs = 0.0; var fat = 0.0; var meals = 0 }
+
+    /// Totals per day key across a range, from one fetch.
+    func dailyTotals(from start: Date, to end: Date) -> [String: DayTotal] {
+        let descriptor = FetchDescriptor<Meal>(predicate: #Predicate { $0.loggedAt >= start && $0.loggedAt <= end })
+        var totals: [String: DayTotal] = [:]
+        for meal in (try? context.fetch(descriptor)) ?? [] {
+            var total = totals[meal.day] ?? DayTotal()
+            total.intake += meal.kcal; total.protein += meal.protein; total.carbs += meal.carbs; total.fat += meal.fat; total.meals += 1
+            totals[meal.day] = total
+        }
+        return totals
+    }
+
     /// Intake, burn and remaining for a day, per plan.md.
     func balance(on day: Date = .now) -> DayBalance {
         let list = meals(on: day)

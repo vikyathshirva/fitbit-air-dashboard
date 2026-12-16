@@ -11,18 +11,20 @@ struct HealthView: View {
     @State private var showSleepEntry = false
     @State private var refreshTick = 0
     @State private var showAsk = false
+    @State private var span = 7
 
     var body: some View {
         NavigationStack {
             List {
                 gtgSection
                 if health.available && !health.cache.authorised { connectSection }
-                Section("Body") {
+                Section {
+                    Picker("Span", selection: $span) { Text("Week").tag(7); Text("Month").tag(28) }.pickerStyle(.segmented)
                     row("HRV", metric: .hrv, unit: "ms", format: "%.0f")
                     row("Resting heart rate", metric: .restingHR, unit: "bpm", format: "%.0f")
                     row("Steps", metric: .steps, unit: "", format: "%.0f")
                     row("Active energy", metric: .activeEnergy, unit: "kcal", format: "%.0f")
-                }
+                } header: { Text("Body").textCase(nil) }
                 sleepSection
                 trainingSection
                 intakeSection
@@ -107,7 +109,7 @@ struct HealthView: View {
     }
 
     private func row(_ title: String, metric: HealthStore.Metric, unit: String, format: String) -> some View {
-        let series = health.series(metric, days: 7)
+        let series = health.series(metric, days: span)
         let today = series.last ?? nil
         let baseline = TrainingMetrics.baseline(health.series(metric))
         return HStack(spacing: 12) {
@@ -118,7 +120,7 @@ struct HealthView: View {
             }
             Spacer()
             if health.hasData(metric) {
-                Sparkline(values: series, baseline: baseline?.mean).frame(width: 70, height: 24)
+                Sparkline(values: series, baseline: baseline?.mean).frame(width: span == 7 ? 70 : 100, height: 24)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(today.map { String(format: format, $0) } ?? "—").font(.subheadline.weight(.semibold).monospacedDigit())
                     if let baseline, let today {
@@ -149,7 +151,7 @@ struct HealthView: View {
                 LabeledContent("Efficiency", value: String(format: "%.0f%%", sleep.efficiency * 100))
                 LabeledContent("Bedtime", value: sleep.consistent ? "Regular" : "Off your usual time")
                 if health.hasData(.sleepAsleep) {
-                    Sparkline(values: health.series(.sleepAsleep, days: 7).map { $0.map { $0 / 3600 } }, baseline: food.profile.sleepNeedHours).frame(height: 28)
+                    Sparkline(values: health.series(.sleepAsleep, days: span).map { $0.map { $0 / 3600 } }, baseline: food.profile.sleepNeedHours).frame(height: 28)
                 }
             } else {
                 Text("No sleep data. An Apple Watch writes sleep to Apple Health; otherwise enter last night by hand.").font(.footnote).foregroundStyle(.secondary)
@@ -167,7 +169,7 @@ struct HealthView: View {
                     Text("Pulse sessions" + (health.hasData(.workoutMinutes) ? " + Apple Health workouts" : "")).font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Sparkline(values: model.loads.suffix(14).map { $0 }, baseline: nil).frame(width: 90, height: 24)
+                Sparkline(values: model.loads.suffix(span == 7 ? 14 : 28).map { $0 }, baseline: nil).frame(width: 100, height: 24)
             }
             LabeledContent("This week", value: String(format: "%.0f pts", load.weekTotal))
             LabeledContent("Acute · chronic", value: String(format: "%.1f · %.1f per day", load.acute, load.chronic))
