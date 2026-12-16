@@ -41,6 +41,12 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         guard type == "live", let snapshot = decode(body) else { return }
         UIApplication.shared.isIdleTimerDisabled = snapshot.recording
         trackSets(snapshot.rest)
+        NotificationCenter.default.post(name: .companionLive, object: nil, userInfo: [
+            "bpm": snapshot.bpm as Any, "recording": snapshot.recording, "paused": snapshot.paused, "connected": snapshot.connected,
+            "restState": snapshot.rest?.state as Any, "restSet": snapshot.rest?.set as Any, "restTarget": snapshot.rest?.target as Any,
+            "restElapsed": snapshot.rest?.elapsed as Any, "restPeak": snapshot.rest?.peak as Any, "maximum": snapshot.maximum as Any,
+            "strength": snapshot.rest != nil,
+        ])
         share(snapshot)
         Task { await mirror(snapshot, source: body["source"] as? String ?? "fitbit") }
     }
@@ -97,6 +103,7 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         var tracked: Double
         var kcal: Double?
         var rest: PulseActivityAttributes.RestInfo?
+        var maximum: Int?
         var trace: [Int]?
         var beats: Double?
         var tick: Int?

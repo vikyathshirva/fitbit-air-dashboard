@@ -21,6 +21,7 @@
 		2942A361BC0626D220F50707 /* TrendChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BD0565E82A9C2DD3FC17A2E /* TrendChart.swift */; };
 		2A294741604ED11BCA7E7E11 /* PulseApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D5309CAF2CC1BC7C626E937 /* PulseApp.swift */; };
 		2A50A38E6A9BA92C4EB0B135 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EC76C938658C5597B2C81B14 /* PrivacyInfo.xcprivacy */; };
+		3045DFC4A3ACFDAA7297553F /* WorkoutGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EEE3D10BF560891127FEE76 /* WorkoutGuide.swift */; };
 		335B465F3C2311C08DA86CE1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4107A15D2EDAE5D23721B6FD /* Assets.xcassets */; };
 		365CF97760EAC58C5820BC0A /* Goal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44641B2AAD2B8AFF63E66202 /* Goal.swift */; };
 		3A99F2C0D4C58FA931B576B0 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02951B40B6D4EC79E3D90F9F /* RootView.swift */; };
@@ -79,6 +80,7 @@
 		EACE9CBEB97038B976FC39A3 /* PulseWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9EB175B708FA8903888C60A1 /* PulseWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EB97EAA7CA14B5B66010BCEA /* DashboardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71AC7C2F7CF61A0B461CCDC9 /* DashboardTests.swift */; };
 		EE0F0D9C505E2F918C5BBB35 /* TrainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90D5F18F9668C82AE10CC7DC /* TrainView.swift */; };
+		F0E3EC5C9178038F8814065D /* CoachPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C440D9B48E6C521E9C0FD1 /* CoachPanelView.swift */; };
 		F0E973E58EF7301D7FD0DC72 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A2286B9F1DCBECA1236EDA9 /* ProfileView.swift */; };
 		F3B4C7753D52A5ED459E46AB /* Factory.swift in Sources */ = {isa = PBXBuildFile; fileRef = F050510A14AF1ECFAAF26213 /* Factory.swift */; };
 		F5292312174025F49A69BE04 /* HealthScoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74D281054560A8655210E2B6 /* HealthScoreTests.swift */; };
@@ -150,6 +152,7 @@
 		13FEF2D2118D74C3572DF349 /* Pulse.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Pulse.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		16651E62FBABF83940794504 /* HealthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthStore.swift; sourceTree = "<group>"; };
 		1AF4798A267FC2804B5A6F35 /* WatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBridge.swift; sourceTree = "<group>"; };
+		1EEE3D10BF560891127FEE76 /* WorkoutGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutGuide.swift; sourceTree = "<group>"; };
 		1FC0657651BCA414348975E8 /* Scores.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scores.swift; sourceTree = "<group>"; };
 		21D33C497ABF170F66DB6924 /* PlanAdjustView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanAdjustView.swift; sourceTree = "<group>"; };
 		29CF0B64775151DFA29C4575 /* InsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightsView.swift; sourceTree = "<group>"; };
@@ -189,6 +192,7 @@
 		9C87F2198DDAD22B7B6267C5 /* PulseWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseWidget.swift; sourceTree = "<group>"; };
 		9D5309CAF2CC1BC7C626E937 /* PulseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseApp.swift; sourceTree = "<group>"; };
 		9EB175B708FA8903888C60A1 /* PulseWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PulseWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A9C440D9B48E6C521E9C0FD1 /* CoachPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachPanelView.swift; sourceTree = "<group>"; };
 		ABD505F12FABB8676CCB1E35 /* Contracts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Contracts.swift; sourceTree = "<group>"; };
 		AE8612F8C939C2FCF8258862 /* PlanStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanStore.swift; sourceTree = "<group>"; };
 		AFB107641C9BB319F76B778E /* PulseActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseActivity.swift; sourceTree = "<group>"; };
@@ -288,10 +292,12 @@
 		24DF37FCEFC0D650D12C0913 /* Train */ = {
 			isa = PBXGroup;
 			children = (
+				A9C440D9B48E6C521E9C0FD1 /* CoachPanelView.swift */,
 				21D33C497ABF170F66DB6924 /* PlanAdjustView.swift */,
 				CF74915EB242763A016A5C29 /* PlanEditor.swift */,
 				AE8612F8C939C2FCF8258862 /* PlanStore.swift */,
 				90D5F18F9668C82AE10CC7DC /* TrainView.swift */,
+				1EEE3D10BF560891127FEE76 /* WorkoutGuide.swift */,
 			);
 			path = Train;
 			sourceTree = "<group>";
@@ -622,6 +628,7 @@
 				FBEF650055CABB62E5AA7462 /* Attachments.swift in Sources */,
 				1F2DEA160C2751F7190DED81 /* Beeper.swift in Sources */,
 				6976A7B2FE5ED85927F44323 /* BodyView.swift in Sources */,
+				F0E3EC5C9178038F8814065D /* CoachPanelView.swift in Sources */,
 				7A3037BC99CE83FA5EBD02BC /* CoachView.swift in Sources */,
 				627D08907990B815D9EE880C /* CompanionContext.swift in Sources */,
 				E50921E3BD2A2175B3FD97B9 /* CompanionSession.swift in Sources */,
@@ -666,6 +673,7 @@
 				EE0F0D9C505E2F918C5BBB35 /* TrainView.swift in Sources */,
 				2942A361BC0626D220F50707 /* TrendChart.swift in Sources */,
 				D6328F0E96F981D6D329A869 /* WatchBridge.swift in Sources */,
+				3045DFC4A3ACFDAA7297553F /* WorkoutGuide.swift in Sources */,
 				43FE87C29DCF53BF0B8E67FB /* WorkoutWriter.swift in Sources */,
 				5785474838B264766C88726C /* ZonesView.swift in Sources */,
 			);

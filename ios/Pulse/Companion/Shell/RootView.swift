@@ -23,6 +23,7 @@ struct RootView: View {
     @StateObject private var health: HealthStore
     @StateObject private var model: HealthModel
     @StateObject private var plans: PlanStore
+    @StateObject private var guide: WorkoutGuide
     @State private var showGoal = false
     @State private var planText: String?
     @Environment(\.scenePhase) private var scenePhase
@@ -49,6 +50,7 @@ struct RootView: View {
         coachSession.plans = plans
         model.session = coachSession
         _coach = StateObject(wrappedValue: CoachSession(coachSession))
+        _guide = StateObject(wrappedValue: WorkoutGuide(plans: plans, profile: { store.profile }))
         _model = StateObject(wrappedValue: model)
         _plans = StateObject(wrappedValue: plans)
         _session = StateObject(wrappedValue: session)
@@ -59,6 +61,19 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $router.tab) {
             MonitorView()
+                .sheet(isPresented: Binding(get: { guide.active && !guide.dismissed && router.tab == 0 }, set: { if !$0 { guide.dismissed = true } })) {
+                    CoachPanelView().environmentObject(guide).environmentObject(router)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if guide.active && guide.dismissed {
+                        Button { guide.dismissed = false } label: {
+                            Label(guide.exercise?.name ?? "Coach", systemImage: "figure.strengthtraining.traditional")
+                                .font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(Color(hex: "#0a84ff"), in: Capsule()).foregroundStyle(.white)
+                        }
+                        .padding(16)
+                    }
+                }
                 .tabItem { Label("Monitor", systemImage: "waveform.path.ecg") }
                 .tag(0)
             FoodTabView()
@@ -76,6 +91,7 @@ struct RootView: View {
         }
         .environmentObject(router)
         .environmentObject(coach)
+        .environmentObject(guide)
         .environmentObject(store)
         .environmentObject(session)
         .environmentObject(health)
@@ -85,6 +101,7 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .companionSetEnded)) { note in
             let info = note.userInfo ?? [:]
             plans.detectedSetEnded(index: info["index"] as? Int ?? 0, peak: info["peak"] as? Int, duration: info["duration"] as? Int, routine: plans.routine())
+            if guide.active { plans.pendingSet = nil }
         }
         .onReceive(NotificationCenter.default.publisher(for: .companionRestReady)) { note in
             if let toTarget = note.userInfo?["toTarget"] as? Int { plans.detectedRestReady(toTarget: toTarget) }
@@ -132,6 +149,7 @@ extension Notification.Name {
     static let companionHistoryChanged = Notification.Name("companion.historyChanged")
     static let companionSetEnded = Notification.Name("companion.setEnded")
     static let companionRestReady = Notification.Name("companion.restReady")
+    static let companionLive = Notification.Name("companion.live")
 }
 
 struct ComingSoon: View {

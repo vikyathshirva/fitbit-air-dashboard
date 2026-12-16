@@ -662,6 +662,7 @@ function postLive(now, force = false) {
     tracked: metrics.tracked,
     kcal: metrics.kcal,
     rest: restForLive(now),
+    maximum: profile?.maximum ?? null,
     trace: liveTrace.slice(),
     beats: Math.round(liveBeats * 1000) / 1000,
     tick: liveTick,
