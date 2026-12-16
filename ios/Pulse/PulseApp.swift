@@ -5,7 +5,7 @@ import WebKit
 struct PulseApp: App {
     var body: some Scene {
         WindowGroup {
-            MonitorView()
+            RootView()
                 .preferredColorScheme(.dark)
         }
     }
@@ -20,7 +20,8 @@ struct MonitorView: View {
 
     var body: some View {
         WebMonitor(bridge: bluetooth, watch: watch, insights: insights, settings: settings, live: live)
-            .ignoresSafeArea()
+            .ignoresSafeArea(edges: [.top, .horizontal])
+            .background(Color.black.ignoresSafeArea())
             .sheet(isPresented: $insights.isPresented, onDismiss: {
                 if insights.pendingProfile {
                     insights.pendingProfile = false

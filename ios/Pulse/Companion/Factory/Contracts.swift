@@ -1,0 +1,128 @@
+import Foundation
+
+// Swift types for specs/001-health-companion/contracts/*.json. Keep field
+// names identical to the JSON so the schema text and the decoder agree.
+
+enum Confidence: String, Codable { case high, medium, low }
+
+struct FoodLogResponse: Codable, Equatable {
+    struct Item: Codable, Equatable, Identifiable {
+        var name: String
+        var portion: String
+        var portion_g: Double?
+        var kcal: Double
+        var protein_g: Double
+        var carbs_g: Double
+        var fat_g: Double
+        var fibre_g: Double?
+        var sugar_g: Double?
+        var sodium_mg: Double?
+        var confidence: Confidence
+        var note: String?
+        var id: String { name + portion }
+
+        /// Out of the bounds in plan.md: shown with a "check" mark, never dropped.
+        var needsCheck: Bool {
+            if kcal < 0 || kcal > 3000 { return true }
+            if let grams = portion_g, grams > 0, protein_g + carbs_g + fat_g > 1.2 * grams { return true }
+            if let sodium = sodium_mg, sodium > 10_000 { return true }
+            return false
+        }
+    }
+
+    var rid: String
+    var kind: String
+    var mealKind: String?
+    var items: [Item]
+    var unresolved: [String]?
+    var question: String?
+}
+
+struct AnswerResponse: Codable, Equatable {
+    var rid: String
+    var kind: String        // answer | medical-referral | off-topic
+    var headline: String?
+    var points: [String]?
+    var confidence: Confidence?
+    var sources: [String]?
+}
+
+struct PlanResponse: Codable, Equatable {
+    struct SetSpec: Codable, Equatable { var reps: Int; var seconds: Int?; var load: String?; var rest_s: Int? }
+    struct Exercise: Codable, Equatable { var name: String; var sets: [SetSpec]; var target_zone: Int?; var target_rpe: Double?; var notes: String? }
+    struct Day: Codable, Equatable { var weekday: Int; var focus: String; var exercises: [Exercise] }
+    struct Week: Codable, Equatable { var days: [Day] }
+    var rid: String
+    var kind: String
+    var name: String
+    var goal: String
+    var rationale: String?
+    var weeks: [Week]
+}
+
+struct PlanAdjustResponse: Codable, Equatable {
+    struct Edit: Codable, Equatable {
+        var op: String
+        var week: Int
+        var weekday: Int
+        var exercise: String?
+        var set_index: Int?
+        var value: JSONValue?
+        var reason: String?
+    }
+    var rid: String
+    var kind: String
+    var summary: String
+    var edits: [Edit]
+}
+
+/// Any JSON value, for the free-form `value` of a plan edit.
+enum JSONValue: Codable, Equatable {
+    case string(String), number(Double), bool(Bool), null, array([JSONValue]), object([String: JSONValue])
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() { self = .null }
+        else if let value = try? container.decode(Bool.self) { self = .bool(value) }
+        else if let value = try? container.decode(Double.self) { self = .number(value) }
+        else if let value = try? container.decode(String.self) { self = .string(value) }
+        else if let value = try? container.decode([JSONValue].self) { self = .array(value) }
+        else { self = .object(try container.decode([String: JSONValue].self)) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .null: try container.encodeNil()
+        case .bool(let value): try container.encode(value)
+        case .number(let value): try container.encode(value)
+        case .string(let value): try container.encode(value)
+        case .array(let value): try container.encode(value)
+        case .object(let value): try container.encode(value)
+        }
+    }
+}
+
+/// The schema files, bundled from specs/001-health-companion/contracts.
+enum Contracts {
+    static func schemaText(_ name: String) -> String {
+        guard let url = Bundle.main.url(forResource: name + ".schema", withExtension: "json", subdirectory: "contracts")
+                ?? Bundle.main.url(forResource: name + ".schema", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              var object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return "{}" }
+        object["examples"] = nil
+        object["$schema"] = nil
+        guard let minified = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return "{}" }
+        return String(decoding: minified, as: UTF8.self)
+    }
+
+    static func example<T: Decodable>(_ name: String, as type: T.Type, index: Int = 0) -> T? {
+        guard let url = Bundle.main.url(forResource: name + ".schema", withExtension: "json", subdirectory: "contracts")
+                ?? Bundle.main.url(forResource: name + ".schema", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let examples = object["examples"] as? [Any], index < examples.count,
+              let encoded = try? JSONSerialization.data(withJSONObject: examples[index]) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: encoded)
+    }
+}

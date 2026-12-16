@@ -1,0 +1,57 @@
+import Foundation
+import HealthKit
+
+/// Writes meals to Apple Health as dietary samples and removes them when a
+/// meal is deleted. Opt-in; authorisation is asked on first use.
+final class HealthWriter {
+    static let shared = HealthWriter()
+    private let store = HKHealthStore()
+
+    static var enabled: Bool {
+        get { UserDefaults.standard.bool(forKey: "companion.writeMealsToHealth") }
+        set { UserDefaults.standard.set(newValue, forKey: "companion.writeMealsToHealth") }
+    }
+
+    private var types: [(HKQuantityTypeIdentifier, HKUnit, (Meal) -> Double?)] {
+        [(.dietaryEnergyConsumed, .kilocalorie(), { $0.kcal }),
+         (.dietaryProtein, .gram(), { $0.protein }),
+         (.dietaryCarbohydrates, .gram(), { $0.carbs }),
+         (.dietaryFatTotal, .gram(), { $0.fat }),
+         (.dietaryFiber, .gram(), { meal in meal.items.compactMap(\.fibre).isEmpty ? nil : meal.items.reduce(0) { $0 + ($1.fibre ?? 0) } }),
+         (.dietarySugar, .gram(), { meal in meal.items.compactMap(\.sugar).isEmpty ? nil : meal.items.reduce(0) { $0 + ($1.sugar ?? 0) } }),
+         (.dietarySodium, .gramUnit(with: .milli), { meal in meal.items.compactMap(\.sodium).isEmpty ? nil : meal.items.reduce(0) { $0 + ($1.sodium ?? 0) } })]
+    }
+
+    func authorise() async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable() else { return false }
+        let share = Set(types.compactMap { HKQuantityType.quantityType(forIdentifier: $0.0) })
+        return (try? await store.requestAuthorization(toShare: share, read: [])) != nil
+    }
+
+    /// Returns the UUIDs of the samples written.
+    func write(_ meal: Meal) async -> [String] {
+        guard HealthWriter.enabled, HKHealthStore.isHealthDataAvailable() else { return [] }
+        var samples: [HKQuantitySample] = []
+        for (identifier, unit, value) in types {
+            guard let type = HKQuantityType.quantityType(forIdentifier: identifier), let amount = value(meal), amount > 0 else { continue }
+            samples.append(HKQuantitySample(type: type, quantity: HKQuantity(unit: unit, doubleValue: amount), start: meal.loggedAt, end: meal.loggedAt,
+                                            metadata: [HKMetadataKeyFoodType: meal.items.map(\.name).joined(separator: ", ")]))
+        }
+        guard !samples.isEmpty, (try? await store.save(samples)) != nil else { return [] }
+        return samples.map { $0.uuid.uuidString }
+    }
+
+    func remove(sampleIds: [String]) async {
+        let ids = sampleIds.compactMap(UUID.init)
+        guard !ids.isEmpty else { return }
+        for (identifier, _, _) in types {
+            guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { continue }
+            let predicate = HKQuery.predicateForObjects(with: Set(ids))
+            _ = try? await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int, Error>) in
+                store.deleteObjects(of: type, predicate: predicate) { _, count, error in
+                    if let error { continuation.resume(throwing: error) } else { continuation.resume(returning: count) }
+                }
+            }
+        }
+    }
+}

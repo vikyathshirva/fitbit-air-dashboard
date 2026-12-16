@@ -23,9 +23,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Pulse reads your heart rate during an Apple Watch workout to show it live on your iPhone.</string>
+	<string>Pulse reads your heart rate during an Apple Watch workout, and your steps, sleep, heart rate variability and resting heart rate for the Health tab.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Pulse uses workout access to start and manage a heart rate session on your Apple Watch.</string>
+	<string>Pulse starts heart rate sessions on your Apple Watch and, if you turn it on, writes the meals you log and your sessions to Apple Health.</string>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKBackgroundModes</key>

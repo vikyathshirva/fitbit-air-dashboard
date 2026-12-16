@@ -42,6 +42,7 @@ final class InsightsBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         case "open":
             model = decode(body["model"]) ?? model
             history = decode(body["history"]) ?? history
+            cacheHistory(body["history"])
             isPresented = true
         case "update":
             if var next: InsightsModel = decode(body["model"]) {
@@ -50,9 +51,16 @@ final class InsightsBridge: NSObject, ObservableObject, WKScriptMessageHandler {
             }
         case "history":
             history = decode(body["history"]) ?? []
+            cacheHistory(body["history"])
         default:
             break
         }
+    }
+
+    /// The companion reads session energy and times from this cache (SessionSummary).
+    private func cacheHistory(_ value: Any?) {
+        guard let value, JSONSerialization.isValidJSONObject(value), let data = try? JSONSerialization.data(withJSONObject: value) else { return }
+        UserDefaults.standard.set(data, forKey: "companion.history")
     }
 
     func send(_ action: String) {

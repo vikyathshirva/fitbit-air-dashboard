@@ -1501,4 +1501,6 @@ try {
   selectSource('fitbit');
 }
 renderSessionButton();
+// The native companion keeps a copy of the history for its day balance.
+nativeInsights?.post({ type: 'history', history: historyForNative() });
 requestAnimationFrame(animate);

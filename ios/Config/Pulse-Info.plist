@@ -18,16 +18,35 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.vikyathshirva.pulse.companion</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>pulseapp</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>shortcuts</string>
+	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Pulse connects to your Fitbit Air to display live heart rate while you exercise.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Pulse photographs food labels and menus so you can log what you ate.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Pulse reads your heart rate during an Apple Watch workout to show it live on your iPhone.</string>
+	<string>Pulse reads your heart rate during an Apple Watch workout, and your steps, sleep, heart rate variability and resting heart rate for the Health tab.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Pulse uses workout access to start and manage a heart rate session on your Apple Watch.</string>
+	<string>Pulse starts heart rate sessions on your Apple Watch and, if you turn it on, writes the meals you log and your sessions to Apple Health.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pulse reads the photos you choose to log what you ate.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>
