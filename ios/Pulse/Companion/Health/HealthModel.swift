@@ -7,6 +7,25 @@ import Foundation
 final class HealthModel: ObservableObject {
     struct CheckIn: Codable { var day: String; var energy: Int; var soreness: Int }
 
+    /// Today's coach briefing, written by the model against the plan and vitals.
+    struct Briefing: Codable {
+        var headline: String
+        var points: [String]
+        var at: Date
+        var reason: String          // morning, after your session, refreshed
+        var score: Int
+        var costUSD: Double
+        var tokens: Int
+    }
+
+    @Published var briefing: Briefing? {
+        didSet { if let data = try? JSONEncoder().encode(briefing) { UserDefaults.standard.set(data, forKey: "companion.briefing") } }
+    }
+    @Published private(set) var briefingBusy = false
+    @Published var briefingError: String?
+    weak var session: CompanionSession?
+    private var observers: [Any] = []
+
     let health: HealthStore
     let food: FoodStore
     @Published var body = BodyLog.load()
@@ -39,6 +58,33 @@ final class HealthModel: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: "companion.checkIn"), let saved = try? JSONDecoder().decode(CheckIn.self, from: data),
            saved.day == Meal.dayKey(.now) {
             checkIn = saved
+        }
+        if let data = UserDefaults.standard.data(forKey: "companion.briefing"), let saved = try? JSONDecoder().decode(Briefing.self, from: data) {
+            briefing = saved
+        }
+        observers.append(NotificationCenter.default.addObserver(forName: .companionHistoryChanged, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                self?.objectWillChange.send()
+                await self?.refreshBriefing(reason: "after your session", force: true)
+            }
+        })
+    }
+
+    /// Regenerates when there is none for today, when the last one is older
+    /// than three hours, or when forced (a session ended, a manual refresh).
+    func refreshBriefing(reason: String, force: Bool = false) async {
+        guard let session, !briefingBusy else { return }
+        if !force, let briefing, Calendar.current.isDateInToday(briefing.at), Date().timeIntervalSince(briefing.at) < 3 * 3600 { return }
+        if !force, briefing == nil, Calendar.current.component(.hour, from: .now) < 5 { return }
+        briefingBusy = true
+        briefingError = nil
+        defer { briefingBusy = false }
+        do {
+            let (answer, usage) = try await session.briefing()
+            briefing = Briefing(headline: answer.headline ?? "Today", points: answer.points ?? [], at: .now, reason: reason,
+                                score: Int(gtg.score), costUSD: usage.costUSD, tokens: usage.inputTokens + usage.outputTokens)
+        } catch {
+            briefingError = error.localizedDescription
         }
     }
 

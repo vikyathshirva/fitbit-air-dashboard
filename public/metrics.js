@@ -84,13 +84,24 @@ export function restTarget(profile) {
 // from its peak; the user can also start or end a set early by hand. Between
 // sets the tracker times the rest and reports when heart rate has fallen to
 // the target.
+//
+// Readiness has two policies. Fixed: ready once heart rate falls to the
+// target. Adaptive (the default in the app): the baseline is the heart rate
+// each set started from, which drifts up through a session, and you are
+// ready once you have recovered a share of the set's rise above it, never
+// before a minimum rest and never later than a cap. Rest-interval research
+// puts useful rests at about 60–90 s for isolation work and 2–3 minutes for
+// heavy compounds, with little gained beyond that and readiness lost when
+// you cool down; the cap keeps rests inside that window.
 export function createRestTracker(target, options = {}) {
   const rise = options.rise ?? 12;
   const fall = options.fall ?? 6;
+  const policy = options.policy ?? (() => ({ adaptive: false }));
   const sets = [];
   let state = 'idle';
   let smooth = null;
   let trough = null;
+  let floor = null; // moving baseline: the rate sets start from
   let peakTime = 0;
   let current = null;
   let restStart = null;
@@ -100,9 +111,33 @@ export function createRestTracker(target, options = {}) {
   function targetValue() {
     return typeof target === 'function' ? target() : target;
   }
+  function rules() {
+    const p = policy() ?? {};
+    return {
+      adaptive: Boolean(p.adaptive),
+      fraction: p.fraction ?? 0.7,
+      min: p.min ?? 60,
+      cap: p.cap ?? 150,
+    };
+  }
+  // The rate to rest down to for the current set.
+  function currentTarget() {
+    const r = rules();
+    if (!r.adaptive || !current || floor === null) return targetValue();
+    const span = Math.max(0, current.peak - floor);
+    return Math.max(floor + 2, Math.round(floor + (1 - r.fraction) * span));
+  }
+  function markReady(time) {
+    state = 'ready';
+    readyAt = time;
+    ready = true;
+    if (current && current.toTarget === null) current.toTarget = current.end === null ? 0 : time - current.end;
+  }
   function start(time, value) {
     if (current && restStart !== null) current.rest = time - restStart;
-    current = { start: time, end: null, peak: value, rest: null, low: null, toTarget: null };
+    const base = trough ?? last ?? value;
+    floor = floor === null ? base : Math.round(floor + 0.5 * (base - floor));
+    current = { start: time, end: null, peak: value, rest: null, low: null, toTarget: null, floor };
     sets.push(current);
     state = 'working';
     peakTime = time;
@@ -114,11 +149,17 @@ export function createRestTracker(target, options = {}) {
     state = 'resting';
     restStart = time;
     trough = value;
-    if (value <= targetValue()) {
-      state = 'ready';
-      readyAt = time;
-      ready = true;
-      current.toTarget = 0;
+    if (!rules().adaptive && value <= targetValue()) markReady(time);
+  }
+  function settle(time, value) {
+    // Resting: ready on the heart rate condition after the minimum rest, or at the cap.
+    if (state !== 'resting' || restStart === null) return;
+    const r = rules();
+    const elapsed = time - restStart;
+    if (r.adaptive) {
+      if (elapsed >= r.cap || (elapsed >= r.min && value !== null && value <= currentTarget())) markReady(time);
+    } else if (value !== null && value <= targetValue()) {
+      markReady(time);
     }
   }
   return {
@@ -132,6 +173,11 @@ export function createRestTracker(target, options = {}) {
     endSet(time) {
       if (state !== 'working') return;
       finish(time, last ?? current.peak);
+    },
+    // Time-based readiness (the cap) between readings; true once per transition.
+    tick(time) {
+      settle(time, null);
+      return ready;
     },
     add(sample) {
       const { time, bpm } = sample;
@@ -155,12 +201,9 @@ export function createRestTracker(target, options = {}) {
       if (current && (current.low === null || bpm < current.low)) current.low = bpm;
       if (value >= trough + rise) {
         start(time, value);
-      } else if (state === 'resting' && value <= targetValue()) {
-        state = 'ready';
-        readyAt = time;
-        ready = true;
-        if (current && current.toTarget === null) current.toTarget = time - current.end;
-      } else if (state === 'ready' && value > targetValue() + 3) {
+      } else if (state === 'resting') {
+        settle(time, value);
+      } else if (state === 'ready' && !rules().adaptive && value > targetValue() + 3) {
         state = 'resting';
       }
     },
@@ -173,7 +216,9 @@ export function createRestTracker(target, options = {}) {
     read(now) {
       return {
         state,
-        target: targetValue(),
+        target: currentTarget(),
+        adaptive: rules().adaptive,
+        floor,
         set: sets.length,
         peak: current?.peak ?? null,
         setElapsed: state === 'working' ? now - current.start : null,
@@ -227,6 +272,7 @@ export function createRestTracker(target, options = {}) {
       current = null;
       restStart = readyAt = null;
       ready = false;
+      floor = null;
       if (smooth !== null) trough = Math.round(smooth);
     },
     clear() {

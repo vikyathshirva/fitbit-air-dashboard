@@ -8,6 +8,8 @@ struct ProfileView: View {
     @State private var resting: String
     @State private var maximum: String
     @State private var restTarget: String
+    @State private var restMode: String
+    @State private var restCap: Double
     @State private var remember: Bool
     @State private var error: String?
     @State private var saving = false
@@ -22,6 +24,8 @@ struct ProfileView: View {
         _resting = State(initialValue: draft.resting.map(Self.text) ?? "")
         _maximum = State(initialValue: draft.maximum.map(Self.text) ?? "")
         _restTarget = State(initialValue: draft.restTarget.map(Self.text) ?? "")
+        _restMode = State(initialValue: draft.restMode ?? "adaptive")
+        _restCap = State(initialValue: draft.restCap ?? 150)
         _remember = State(initialValue: draft.remember)
     }
 
@@ -46,11 +50,21 @@ struct ProfileView: View {
                     Text("A known maximum enables training load. Live effort also needs your resting BPM. Pulse never infers your maximum from a session.")
                 }
                 Section {
-                    field("Rest target between sets", unit: "bpm", text: $restTarget, field: .restTarget)
+                    Picker("Rest timer", selection: $restMode) {
+                        Text("Adaptive").tag("adaptive")
+                        Text("Fixed target").tag("fixed")
+                    }
+                    if restMode == "adaptive" {
+                        Stepper("Longest rest \(Int(restCap)) s", value: $restCap, in: 30...600, step: 15)
+                    } else {
+                        field("Rest target between sets", unit: "bpm", text: $restTarget, field: .restTarget)
+                    }
                 } header: {
                     Text("Strength").textCase(nil)
                 } footer: {
-                    Text("The rest timer reads ready once your heart rate falls to this value." + (draft.restDefault.map { " Leave blank to use \(Int($0)) bpm, about 35% of your heart rate reserve." } ?? ""))
+                    Text(restMode == "adaptive"
+                         ? "Ready once you've recovered 70% of the set's rise above the heart rate you started it from, which drifts up through a session. Never before 60 s, never later than the longest rest. About 90 s suits isolation work, 150 to 180 s heavy compounds."
+                         : "Ready once your heart rate falls to this value." + (draft.restDefault.map { " Leave blank to use \(Int($0)) bpm, about 35% of your heart rate reserve." } ?? ""))
                 }
                 Section {
                     Toggle("Remember my details on this iPhone", isOn: $remember)
@@ -106,6 +120,8 @@ struct ProfileView: View {
         inputs["resting"] = Self.number(resting) ?? NSNull()
         inputs["maximum"] = Self.number(maximum) ?? NSNull()
         inputs["restTarget"] = Self.number(restTarget) ?? NSNull()
+        inputs["restMode"] = restMode
+        inputs["restCap"] = Int(restCap)
         bridge.call("saveProfile", argument: inputs) { message in
             saving = false
             if let message { error = message } else { bridge.profile = nil }

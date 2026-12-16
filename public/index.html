@@ -232,7 +232,16 @@
           <input id="maximum" type="number" inputmode="numeric" min="1" max="300">
           <small>BPM</small>
         </label>
-          <label class="profile-field">Rest target between sets<input id="rest-target" type="number" inputmode="numeric" min="1" max="300">
+        <label class="profile-field">Rest timer
+          <select id="rest-mode">
+            <option value="adaptive">Adaptive: recover 70% of each set's rise</option>
+            <option value="fixed">Fixed: fall to the rest target</option>
+          </select>
+        </label>
+        <label class="profile-field">Longest rest before ready<input id="rest-cap" type="number" inputmode="numeric" min="30" max="600" value="150">
+          <small>s</small>
+        </label>
+        <label class="profile-field">Rest target between sets<input id="rest-target" type="number" inputmode="numeric" min="1" max="300">
           <small>BPM</small>
         </label>
         <p id="profile-error" role="alert" hidden></p>

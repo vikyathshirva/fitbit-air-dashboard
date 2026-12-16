@@ -31,6 +31,7 @@ struct RootView: View {
         let session = CompanionSession(store: store, provider: provider)
         session.health = model
         session.plans = plans
+        model.session = session
         _model = StateObject(wrappedValue: model)
         _plans = StateObject(wrappedValue: plans)
         _session = StateObject(wrappedValue: session)
@@ -77,7 +78,7 @@ struct RootView: View {
             PlanCreateView(initialPrompt: seed.text).environmentObject(plans).environmentObject(session)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await health.refresh(); await WorkoutWriter.shared.sync(SessionSummary.load()); publishWidgets() } }
+            if phase == .active { Task { await health.refresh(); await WorkoutWriter.shared.sync(SessionSummary.load()); await model.refreshBriefing(reason: Calendar.current.component(.hour, from: .now) < 12 ? "morning" : "update"); publishWidgets() } }
             if phase == .background { publishWidgets() }
         }
         .onChange(of: store.version) { _, _ in publishWidgets() }

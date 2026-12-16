@@ -57,6 +57,8 @@ const weight = document.getElementById('weight');
 const resting = document.getElementById('resting');
 const maximum = document.getElementById('maximum');
 const restInput = document.getElementById('rest-target');
+const restModeInput = document.getElementById('rest-mode');
+const restCapInput = document.getElementById('rest-cap');
 const profileError = document.getElementById('profile-error');
 const remember = document.getElementById('remember');
 const historyBox = document.getElementById('session-history');
@@ -75,7 +77,14 @@ let strength = false; // Sets mode: auto-detect sets and time the rest
 const inStrength = () => strength || rest.sets.length > 0;
 const restLabel = document.getElementById('rest-label');
 const variability = createVariability();
-const rest = createRestTracker(() => restTarget(profile));
+const rest = createRestTracker(() => restTarget(profile), {
+  policy: () => ({
+    adaptive: profile?.restMode !== 'fixed',
+    fraction: 0.7,
+    min: profile?.restMin ?? 60,
+    cap: profile?.restCap ?? 150,
+  }),
+});
 const series = []; // one reading per second while recording, for drift
 let lastSeriesTime = -Infinity;
 let rrSupported = null; // unknown until the first Bluetooth packet
@@ -943,6 +952,8 @@ function editProfile(requireCalories) {
         maximum: profile?.maximum ?? null,
         restTarget: profile?.restTarget ?? null,
         restDefault: restTarget({ resting: profile?.resting, maximum: profile?.maximum }),
+        restMode: profile?.restMode ?? 'adaptive',
+        restCap: profile?.restCap ?? 150,
         remember: Boolean(profile && loadLocal(profileKey)),
         requireCalories,
         hasProfile: Boolean(profile),
@@ -955,6 +966,8 @@ function editProfile(requireCalories) {
   resting.value = profile?.resting ?? '';
   maximum.value = profile?.maximum ?? '';
   restInput.value = profile?.restTarget ?? '';
+  restModeInput.value = profile?.restMode ?? 'adaptive';
+  restCapInput.value = profile?.restCap ?? 150;
   weight.required = resting.required = requireCalories;
   profileError.hidden = true;
   remember.checked = Boolean(profile && loadLocal(profileKey));
@@ -974,6 +987,8 @@ function validProfile(inputs) {
     rateValid(inputs.resting) &&
     rateValid(inputs.maximum) &&
     rateValid(inputs.restTarget) &&
+    (inputs.restMode == null || inputs.restMode === 'adaptive' || inputs.restMode === 'fixed') &&
+    (inputs.restCap == null || (Number.isInteger(inputs.restCap) && inputs.restCap >= 30 && inputs.restCap <= 600)) &&
     (!inputs.resting || !inputs.maximum || inputs.resting < inputs.maximum)
   );
 }
@@ -1004,6 +1019,8 @@ document.getElementById('calorie-form').addEventListener('submit', (event) => {
     resting: resting.valueAsNumber || null,
     maximum: maximum.valueAsNumber || null,
     restTarget: restInput.valueAsNumber || null,
+    restMode: restModeInput.value === 'fixed' ? 'fixed' : 'adaptive',
+    restCap: restCapInput.valueAsNumber || 150,
   };
   const error = profileError_(inputs);
   if (error) {
@@ -1021,6 +1038,8 @@ if (nativeSettings) {
       resting: Number.isFinite(values?.resting) ? values.resting : null,
       maximum: Number.isFinite(values?.maximum) ? values.maximum : null,
       restTarget: Number.isFinite(values?.restTarget) ? values.restTarget : null,
+      restMode: values?.restMode === 'fixed' ? 'fixed' : 'adaptive',
+      restCap: Number.isFinite(values?.restCap) ? values.restCap : 150,
     };
     const error = profileError_(inputs);
     if (error) return error;
@@ -1478,6 +1497,7 @@ function animate() {
     totals.pause(now);
     changeState('waiting');
   }
+  if (strength && (state === 'live' || state === 'waiting') && rest.tick(now) && rest.takeReady()) readyCue();
   if (
     (state === 'live' || state === 'preview' || recovery || nativeInsights?.open) &&
     now - lastUpdate >= 0.1

@@ -79,6 +79,8 @@ struct ProfileDraft: Decodable, Identifiable {
     var maximum: Double?
     var restTarget: Double?
     var restDefault: Double?
+    var restMode: String?
+    var restCap: Double?
     var remember: Bool
     var requireCalories: Bool
     var hasProfile: Bool

@@ -52,6 +52,16 @@ enum PromptFactory {
         return assemble(system: system, context: context.json(), user: text, attachmentText: nil)
     }
 
+    static func briefingPrompt(rid: String, context: CompanionContext) -> String {
+        let system = """
+        \(preamble)
+        rid: \(rid)
+        Task: write today's coach briefing from the context alone. "headline": one sentence, under 90 characters, that says what today is for, against the plan's session for today and the readiness band (for example "Yesterday's lift leaves today for a light walk" or "Green light for the lower day: go heavy"). "points": exactly three short lines, each under 110 characters: 1) what to do today, naming the planned session and any change to it; 2) food, against today's target, protein and remaining calories; 3) recovery, from sleep, HRV, hydration or the weight trend, whichever matters most. Use the numbers. No greetings, no disclaimers. "confidence" reflects how much data the context has. kind is "answer".
+        Schema: \(Contracts.schemaText("answer"))
+        """
+        return assemble(system: system, context: context.json(), user: "Today's briefing.", attachmentText: nil)
+    }
+
     static func planPrompt(rid: String, context: CompanionContext, text: String) -> String {
         let system = """
         \(preamble)

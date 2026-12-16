@@ -44,7 +44,7 @@ struct HealthView: View {
             .sheet(isPresented: $showGoal) { GoalSetupView(onPlan: { planText = $0 }) }
             .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { seed in PlanCreateView(initialPrompt: seed.text) }
             .refreshable { await health.refresh(force: true); refreshTick += 1 }
-            .task { await health.refresh() }
+            .task { await health.refresh(); await model.refreshBriefing(reason: Calendar.current.component(.hour, from: .now) < 12 ? "morning" : "update") }
             .sheet(isPresented: $showCheckIn) { CheckInView() }
             .sheet(isPresented: $showSleepEntry) { ManualSleepView() }
         }
@@ -84,8 +84,30 @@ struct HealthView: View {
         let gtg = model.gtg
         return Section {
             VStack(alignment: .leading, spacing: 10) {
-                Text(Coach.headline(gtg, model: model)).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                Text(Coach.body(gtg, model: model)).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if let briefing = model.briefing, Calendar.current.isDateInToday(briefing.at) {
+                    Text(briefing.headline).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                    ForEach(briefing.points, id: \.self) { point in
+                        Label { Text(point).font(.subheadline).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "circle.fill").font(.system(size: 5)).padding(.top, 7) }
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 6) {
+                        Text(briefing.reason.capitalized + " · " + briefing.at.formatted(date: .omitted, time: .shortened) + (briefing.tokens > 0 ? String(format: " · %d tokens · %.2f¢", briefing.tokens, briefing.costUSD * 100) : ""))
+                            .font(.caption2).foregroundStyle(.tertiary)
+                        Spacer()
+                        Button { Task { await model.refreshBriefing(reason: "refreshed", force: true) } } label: {
+                            if model.briefingBusy { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise").font(.caption) }
+                        }
+                        .disabled(model.briefingBusy)
+                    }
+                } else {
+                    Text(Coach.headline(gtg, model: model)).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                    Text(Coach.body(gtg, model: model)).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button { Task { await model.refreshBriefing(reason: "refreshed", force: true) } } label: {
+                        HStack(spacing: 6) { if model.briefingBusy { ProgressView().controlSize(.mini) }; Text(model.briefingBusy ? "Writing today's briefing…" : "Write today's briefing") }
+                    }
+                    .font(.footnote).disabled(model.briefingBusy)
+                }
+                if let error = model.briefingError { Text(error).font(.caption2).foregroundStyle(.orange) }
                 Divider().overlay(Color.white.opacity(0.15))
                 HStack(alignment: .firstTextBaseline) {
                     Text("\(Int(gtg.score))").font(.system(size: 48, weight: .bold, design: .rounded)).monospacedDigit()

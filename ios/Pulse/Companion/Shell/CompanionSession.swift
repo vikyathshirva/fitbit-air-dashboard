@@ -77,6 +77,14 @@ final class CompanionSession: ObservableObject {
         return (reply, usage)
     }
 
+    /// Today's briefing against the plan and vitals.
+    func briefing() async throws -> (AnswerResponse, AIReply) {
+        let rid = PromptFactory.newRid()
+        let prompt = PromptFactory.briefingPrompt(rid: rid, context: context())
+        let (answer, usage) = try await PromptFactory.request(prompt, rid: rid, intent: .question, provider: provider, log: log, as: AnswerResponse.self)
+        return (answer, usage)
+    }
+
     func createPlan(_ text: String) async throws -> (PlanResponse, AIReply) {
         let rid = PromptFactory.newRid()
         let prompt = PromptFactory.planPrompt(rid: rid, context: context(), text: text)

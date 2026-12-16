@@ -153,3 +153,40 @@ test('compact series keeps one point per step and marks gaps', () => {
   assert.deepEqual(out.filter((p) => p[1] === null), [[10, null]]);
   assert.equal(out.at(-1)[1], 130);
 });
+
+test('adaptive rest: baseline drifts with each set, ready after a share of the rise, bounded by min and cap', () => {
+  const tracker = createRestTracker(() => 100, { policy: () => ({ adaptive: true, fraction: 0.7, min: 60, cap: 150 }) });
+  let t = 0;
+  const feed = (bpm, seconds) => {
+    for (let i = 0; i < seconds; i++) tracker.add({ time: t++, bpm });
+  };
+  feed(95, 10);
+  feed(140, 15); // set 1 from a floor of 95
+  feed(130, 5); // the fall ends it
+  assert.equal(tracker.read(t).state, 'resting');
+  assert.equal(tracker.read(t).target, 95 + Math.round(0.3 * (140 - 95))); // 109, not the fixed 100
+  feed(105, 30); // below target but inside the minimum rest
+  assert.equal(tracker.read(t).state, 'resting');
+  feed(105, 35); // past 60 s of rest
+  assert.equal(tracker.read(t).state, 'ready');
+  assert.equal(tracker.takeReady(), true);
+  // Set 2 starts from a higher trough; the floor moves half way towards it.
+  feed(118, 5);
+  feed(150, 15);
+  assert.equal(tracker.read(t).set, 2);
+  feed(140, 5);
+  const target2 = tracker.read(t).target;
+  assert.ok(target2 > 109, 'target rose with the baseline: ' + target2);
+  // Heart rate stays high: the cap makes it ready anyway.
+  feed(135, 150);
+  assert.equal(tracker.read(t).state, 'ready');
+  assert.ok(tracker.summary().list[1].toTarget >= 149);
+  // tick() applies the cap between readings.
+  const slow = createRestTracker(() => 100, { policy: () => ({ adaptive: true, min: 60, cap: 90 }) });
+  let s = 0;
+  for (let i = 0; i < 10; i++) slow.add({ time: s++, bpm: 90 });
+  for (let i = 0; i < 15; i++) slow.add({ time: s++, bpm: 140 });
+  for (let i = 0; i < 5; i++) slow.add({ time: s++, bpm: 130 });
+  assert.equal(slow.tick(s + 30), false);
+  assert.equal(slow.tick(s + 95), true);
+});
