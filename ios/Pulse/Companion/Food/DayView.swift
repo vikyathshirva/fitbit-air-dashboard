@@ -151,10 +151,10 @@ struct DayView: View {
             }
             VStack(alignment: .leading, spacing: 10) {
                 Text("Macro goals").font(.headline)
-                Text("Balancing carbs, protein and fat supports energy, recovery and body composition.").font(.footnote).foregroundStyle(.secondary)
-                macroRow("Protein", balance.protein, range: balance.proteinTarget.map { ($0 * 0.9, $0 * 1.2) }, color: Color(hex: "#41c6ff"))
-                macroRow("Carbs", balance.carbs, range: balance.target.map { ($0 * 0.45 / 4, $0 * 0.6 / 4) }, color: Color(hex: "#45e7a4"))
-                macroRow("Fat", balance.fat, range: balance.target.map { ($0 * 0.25 / 9, $0 * 0.35 / 9) }, color: Color(hex: "#ffb73e"))
+                Text("Balancing carbs, protein and fat supports energy, recovery and body composition. Tap one for its trend.").font(.footnote).foregroundStyle(.secondary)
+                NavigationLink { TrendDetailView(config: Trends.macro("protein", store: store)) } label: { macroRow("Protein", balance.protein, range: balance.proteinTarget.map { ($0 * 0.9, $0 * 1.2) }, color: Color(hex: "#41c6ff")) }
+                NavigationLink { TrendDetailView(config: Trends.macro("carbs", store: store)) } label: { macroRow("Carbs", balance.carbs, range: balance.target.map { ($0 * 0.45 / 4, $0 * 0.6 / 4) }, color: Color(hex: "#45e7a4")) }
+                NavigationLink { TrendDetailView(config: Trends.macro("fat", store: store)) } label: { macroRow("Fat", balance.fat, range: balance.target.map { ($0 * 0.25 / 9, $0 * 0.35 / 9) }, color: Color(hex: "#ffb73e")) }
             }
             VStack(alignment: .leading, spacing: 10) {
                 HStack { Text("Logged food").font(.headline); Spacer(); Text("Total \(Int(balance.intake.rounded())) kcal").foregroundStyle(.secondary).font(.subheadline) }

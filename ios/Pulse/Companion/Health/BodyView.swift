@@ -26,7 +26,9 @@ struct BodySection: View {
                 Button { showWeight = true } label: { Image(systemName: "plus.circle.fill").font(.title3) }.buttonStyle(.plain).foregroundStyle(Color(hex: "#0a84ff"))
             }
             if let change = model.body.weeklyChangeFraction(), let weight = model.body.latestWeight()?.0 {
-                LabeledContent("Trend", value: String(format: "%@%.2f kg/week (%@%.1f%%)", change >= 0 ? "+" : "", change * weight, change >= 0 ? "+" : "", change * 100))
+                NavigationLink { TrendDetailView(config: Trends.weight(model: model)) } label: {
+                    LabeledContent("Trend", value: String(format: "%@%.2f kg/week (%@%.1f%%)", change >= 0 ? "+" : "", change * weight, change >= 0 ? "+" : "", change * 100))
+                }
             }
             let weights = (0..<28).reversed().map { offset -> (Date, Double?) in
                 let date = Calendar.current.date(byAdding: .day, value: -offset, to: .now)!

@@ -175,7 +175,7 @@ struct HealthView: View {
         let series = health.series(metric, days: span).map { $0.map { $0 * scale } }
         let today = series.last ?? nil
         let baseline = TrainingMetrics.baseline(health.series(metric).map { $0.map { $0 * scale } })
-        return HStack(spacing: 12) {
+        return NavigationLink { TrendDetailView(config: Trends.health(metric, store: health, profile: food.profile)) } label: { HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline)
                 Text(health.hasData(metric) ? (health.cache.sources[metric] ?? "Apple Health") : "Not available on this setup")
@@ -196,20 +196,20 @@ struct HealthView: View {
             } else {
                 Text("—").foregroundStyle(.secondary)
             }
-        }
+        } }
     }
 
     private var sleepSection: some View {
         Section {
             if let sleep = model.sleep {
-                HStack {
+                NavigationLink { TrendDetailView(config: Trends.health(.sleepAsleep, store: health, profile: food.profile)) } label: { HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Sleep score").font(.subheadline)
                         Text(sleep.manual ? "Entered by hand" : (health.cache.sources[.sleepAsleep] ?? "Apple Health")).font(.caption2).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text("\(Int(sleep.score))").font(.title3.weight(.semibold).monospacedDigit())
-                }
+                } }
                 LabeledContent("Asleep", value: String(format: "%.1f h of %.1f h needed", sleep.asleepHours, food.profile.sleepNeedHours))
                 LabeledContent("Efficiency", value: String(format: "%.0f%%", sleep.efficiency * 100))
                 LabeledContent("Bedtime", value: sleep.consistent ? "Regular" : "Off your usual time")
@@ -226,14 +226,14 @@ struct HealthView: View {
     private var trainingSection: some View {
         let load = model.loadSummary
         return Section {
-            HStack {
+            NavigationLink { TrendDetailView(config: Trends.load(model: model)) } label: { HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Training load").font(.subheadline)
                     Text("Pulse sessions" + (health.hasData(.workoutMinutes) ? " + Apple Health workouts" : "")).font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Sparkline(values: model.loads.suffix(span == 7 ? 14 : 28).map { $0 }, baseline: nil).frame(width: 100, height: 24)
-            }
+            } }
             LabeledContent("This week", value: String(format: "%.0f pts", load.weekTotal))
             LabeledContent("Acute · chronic", value: String(format: "%.1f · %.1f per day", load.acute, load.chronic))
             LabeledContent("Balance", value: load.acwr.map { String(format: "%.2f · %@", $0, $0 > 1.5 ? "spike" : $0 > 1.3 ? "pushing" : $0 >= 0.8 ? "steady" : "easing") } ?? "Needs 14 days")
@@ -244,10 +244,10 @@ struct HealthView: View {
     private var intakeSection: some View {
         let balance = food.balance()
         return Section {
-            LabeledContent("Eaten today", value: "\(Int(balance.intake.rounded())) kcal")
+            NavigationLink { TrendDetailView(config: Trends.macro("intake", store: food)) } label: { LabeledContent("Eaten today", value: "\(Int(balance.intake.rounded())) kcal") }
             if let burned = balance.burned { LabeledContent("Burned so far", value: "\(Int(burned.rounded())) kcal") }
             if let remaining = balance.remaining { LabeledContent("Remaining", value: "\(Int(remaining.rounded())) kcal") }
-            LabeledContent("Protein", value: "\(Int(balance.protein.rounded())) g" + (balance.proteinTarget.map { " of \(Int($0.rounded()))" } ?? ""))
+            NavigationLink { TrendDetailView(config: Trends.macro("protein", store: food)) } label: { LabeledContent("Protein", value: "\(Int(balance.protein.rounded())) g" + (balance.proteinTarget.map { " of \(Int($0.rounded()))" } ?? "")) }
         } header: { Text("Intake").textCase(nil) }
     }
 }

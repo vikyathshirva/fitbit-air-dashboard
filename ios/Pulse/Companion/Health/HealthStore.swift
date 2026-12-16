@@ -38,7 +38,8 @@ final class HealthStore: ObservableObject {
     }
 
     static let cacheKey = "companion.healthCache"
-    static let window = 28
+    static let window = 28          // baseline window
+    static let archive = 366        // days kept for the trend screens
 
     @Published private(set) var cache = Cache()
     @Published private(set) var refreshing = false
@@ -97,7 +98,7 @@ final class HealthStore: ObservableObject {
         defer { refreshing = false }
         var days: [String: [Metric: Double]] = [:]
         var sources: [Metric: String] = [:]
-        let start = Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: -(HealthStore.window - 1), to: .now)!)
+        let start = Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: -(HealthStore.archive - 1), to: .now)!)
         for (metric, id, unit) in [(Metric.steps, HKQuantityTypeIdentifier.stepCount, HKUnit.count()),
                                    (.distance, .distanceWalkingRunning, .meter()),
                                    (.activeEnergy, .activeEnergyBurned, .kilocalorie())] {
@@ -126,7 +127,7 @@ final class HealthStore: ObservableObject {
         for (day, value) in workouts.values { days[day, default: [:]][.workoutMinutes] = value }
         if let source = workouts.source { sources[.workoutMinutes] = source }
         // Drop days outside the window.
-        let keep = Set((0..<HealthStore.window).map { HealthStore.dayKey(Calendar.current.date(byAdding: .day, value: -$0, to: .now)!) })
+        let keep = Set((0..<HealthStore.archive).map { HealthStore.dayKey(Calendar.current.date(byAdding: .day, value: -$0, to: .now)!) })
         days = days.filter { keep.contains($0.key) }
         cache = Cache(days: days, sources: sources, fetchedAt: Date(), authorised: true)
         if let data = try? JSONEncoder().encode(cache) { UserDefaults.standard.set(data, forKey: HealthStore.cacheKey) }
@@ -259,9 +260,9 @@ final class HealthStore: ObservableObject {
     /// Simulator demo: a plausible month of data.
     func seedDemo() {
         var days: [String: [Metric: Double]] = [:]
-        for offset in 0..<HealthStore.window {
+        for offset in 0..<HealthStore.archive {
             let date = Calendar.current.date(byAdding: .day, value: -offset, to: .now)!
-            let wobble = sin(Double(offset) / 3)
+            let wobble = sin(Double(offset) / 3) + 0.4 * sin(Double(offset) / 40)
             days[HealthStore.dayKey(date)] = [
                 .steps: 6500 + 2500 * wobble + Double(offset % 5) * 300,
                 .distance: 4800 + 1800 * wobble,
