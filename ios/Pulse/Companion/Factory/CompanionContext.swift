@@ -19,6 +19,7 @@ struct CompanionContext {
     var weeklyWeightChange: Double?
     var waterTodayMl: Double?
     var briefing: String?
+    var fullPlan = false
 
     func json() -> String {
         var object: [String: Any] = ["local_time": localTime, "cuisine_hint": profile.cuisineHint]
@@ -66,6 +67,13 @@ struct CompanionContext {
             var summary: [String: Any] = ["name": plan.name, "goal": plan.goal, "weeks": plan.weeks.count,
                                           "days_per_week": plan.weeks.first?.days.count ?? 0]
             if let routine { summary["today"] = routine.focus + ": " + routine.exercises.map { "\($0.name) \($0.sets.count)×\($0.sets.first?.label ?? "")" }.joined(separator: ", ") }
+            if fullPlan {
+                summary["weeks"] = plan.weeks.enumerated().map { weekIndex, week in
+                    ["week": weekIndex + 1, "days": week.days.map { day in
+                        ["weekday": day.weekday, "focus": day.focus, "exercises": day.exercises.map { "\($0.name) \($0.sets.count)×\($0.sets.first?.label ?? "")" + ($0.sets.first?.rest_s.map { " rest \($0)s" } ?? "")}]
+                    }]
+                }
+            }
             object["plan"] = summary
         }
         if let briefing { object["todays_briefing"] = briefing }

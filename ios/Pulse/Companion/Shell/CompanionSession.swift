@@ -43,9 +43,32 @@ final class CompanionSession: ObservableObject {
         if let data = try? JSONEncoder().encode(recent) { try? data.write(to: file, options: .atomic) }
     }
 
+    /// Days that have messages, newest first, with counts.
+    var days: [(date: Date, count: Int, first: UUID)] {
+        var seen: [String: (Date, Int, UUID)] = [:]
+        for entry in entries {
+            let key = Meal.dayKey(entry.at)
+            if let existing = seen[key] { seen[key] = (existing.0, existing.1 + 1, existing.2) } else { seen[key] = (entry.at, 1, entry.id) }
+        }
+        return seen.values.sorted { $0.0 > $1.0 }.map { (date: $0.0, count: $0.1, first: $0.2) }
+    }
+
     func startsDay(_ entry: ChatEntry) -> Bool {
         guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return false }
         return index == 0 || !Calendar.current.isDate(entries[index - 1].at, inSameDayAs: entry.at)
+    }
+
+    /// Applies the edits a coach reply proposed and records that on the entry.
+    func applyPlanEdits(entry: ChatEntry) -> String? {
+        guard let plans, let record = plans.activePlan, let plan = record.plan,
+              let index = entries.firstIndex(where: { $0.id == entry.id }), case .answer(let answer) = entries[index].content,
+              let edits = answer.plan_edits, !edits.isEmpty else { return "No active plan to change." }
+        let outcome = PlanEditor.apply(edits, to: plan)
+        guard !outcome.applied.isEmpty else { return "None of the edits matched the plan: " + outcome.skipped.joined(separator: "; ") }
+        plans.adopt(outcome.plan, prompt: record.sourcePrompt + " · coach: " + (answer.plan_note ?? "edits"))
+        entries[index].planApplied = true
+        persist()
+        return nil
     }
 
     func clearHistory() {
@@ -67,12 +90,28 @@ final class CompanionSession: ObservableObject {
             default: return nil
             }
         }
+        // Earlier days, compressed, so "what did we agree on Wednesday" has something to land on.
+        let recentIds = Set(entries.suffix(8).map(\.id))
+        let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
+        let formatter2 = DateFormatter()
+        formatter2.dateFormat = "EEE d MMM"
+        var digest: [String] = []
+        for entry in entries where entry.at >= cutoff && !recentIds.contains(entry.id) {
+            let day = formatter2.string(from: entry.at)
+            switch entry.content {
+            case .user(let text, _) where !text.isEmpty: digest.append(day + " · user: " + String(text.prefix(90)))
+            case .answer(let answer): if let headline = answer.headline { digest.append(day + " · coach: " + String(headline.prefix(90)) + (answer.plan_edits?.isEmpty == false ? " [proposed plan edits]" : "")) }
+            case .food(let response, true): digest.append(day + " · logged: " + response.items.map(\.name).prefix(3).joined(separator: ", "))
+            default: break
+            }
+        }
+        let allTurns = Array(digest.suffix(24)) + turns
         return CompanionContext(profile: store.profile, intake: store.balance(), gtg: health?.gtg, sleep: health?.sleep, load: health?.loadSummary,
                                 sessions: SessionSummary.load().sorted { $0.ended > $1.ended }, plan: plans?.activePlan?.plan, routine: plans?.routine()?.day,
-                                recentTurns: turns, localTime: formatter.string(from: .now), goal: Goal.load(),
+                                recentTurns: allTurns, localTime: formatter.string(from: .now), goal: Goal.load(),
                                 currentWeightKg: health?.body.latestWeight()?.0 ?? store.profile.kg,
                                 weeklyWeightChange: health?.body.weeklyChangeFraction(), waterTodayMl: health?.body.water(on: .now),
-                                briefing: health?.briefing.map { $0.headline + " " + $0.points.joined(separator: " ") })
+                                briefing: health?.briefing.map { $0.headline + " " + $0.points.joined(separator: " ") }, fullPlan: scope == .coach)
     }
 
     func adjustPlan(note: String, plan: PlanResponse, performance: [[String: Any]]) async throws -> (PlanAdjustResponse, AIReply) {

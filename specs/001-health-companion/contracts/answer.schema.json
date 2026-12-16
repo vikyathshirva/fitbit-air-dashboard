@@ -2,18 +2,128 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AnswerResponse",
   "type": "object",
-  "required": ["rid", "kind"],
+  "required": [
+    "rid",
+    "kind"
+  ],
   "additionalProperties": false,
   "properties": {
-    "rid": { "type": "string" },
-    "kind": { "enum": ["answer", "medical-referral", "off-topic"] },
-    "headline": { "type": "string", "maxLength": 120 },
-    "points": { "type": "array", "maxItems": 6, "items": { "type": "string", "maxLength": 200 } },
-    "confidence": { "enum": ["high", "medium", "low"] },
-    "sources": { "type": "array", "maxItems": 4, "items": { "type": "string", "maxLength": 120 } }
+    "rid": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "answer",
+        "medical-referral",
+        "off-topic"
+      ]
+    },
+    "headline": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "points": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "confidence": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "sources": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "string",
+        "maxLength": 120
+      }
+    },
+    "plan_edits": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "op",
+          "week",
+          "weekday"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "enum": [
+              "set-reps",
+              "set-load",
+              "set-rest",
+              "add-set",
+              "remove-set",
+              "replace-exercise",
+              "remove-exercise",
+              "add-exercise",
+              "move-day",
+              "note"
+            ]
+          },
+          "week": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "weekday": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "exercise": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "set_index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "value": {},
+          "reason": {
+            "type": "string",
+            "maxLength": 160
+          }
+        }
+      }
+    },
+    "plan_note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200
+    }
   },
   "examples": [
-    { "rid": "77ab", "kind": "answer", "headline": "A 500 kcal daily deficit is a reasonable pace for you", "points": ["About 0.5 kg a week at your weight", "Keep protein near 1.6 g/kg to protect muscle while cutting"], "confidence": "medium", "sources": ["ACSM position stand on weight loss"] },
-    { "rid": "77ac", "kind": "medical-referral" }
+    {
+      "rid": "77ab",
+      "kind": "answer",
+      "headline": "A 500 kcal daily deficit is a reasonable pace for you",
+      "points": [
+        "About 0.5 kg a week at your weight",
+        "Keep protein near 1.6 g/kg to protect muscle while cutting"
+      ],
+      "confidence": "medium",
+      "sources": [
+        "ACSM position stand on weight loss"
+      ]
+    },
+    {
+      "rid": "77ac",
+      "kind": "medical-referral"
+    }
   ]
 }

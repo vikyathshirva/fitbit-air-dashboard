@@ -37,6 +37,15 @@ final class CompanionTests: XCTestCase {
         }
     }
 
+    func testCoachReplyCarriesPlanEdits() throws {
+        let reply = #"{"rid":"a","kind":"answer","headline":"Let's drop the third squat set.","points":["Rest to ready drifted +38%"],"plan_edits":[{"op":"remove-set","week":1,"weekday":2,"exercise":"Goblet squat","set_index":3,"reason":"drift"}],"plan_note":"One fewer squat set on Tuesday"}"#
+        let answer = try PromptFactory.decode(reply, as: AnswerResponse.self)
+        XCTAssertEqual(answer.plan_edits?.count, 1)
+        XCTAssertEqual(answer.plan_note, "One fewer squat set on Tuesday")
+        let plain = try PromptFactory.decode(#"{"rid":"a","kind":"answer","headline":"Fine."}"#, as: AnswerResponse.self)
+        XCTAssertNil(plain.plan_edits)
+    }
+
     func testPlanDecoderToleratesVariations() throws {
         let loose = #"{"rid":"x","kind":"plan","name":"P","goal":"g","weeks":[[{"day":"Monday","title":"Push","exercises":[{"name":"Press","sets":[{"reps":10}]}]},{"weekday":"3","focus":"Pull","movements":[{"name":"Row","sets":[{"seconds":40}]}]}]]}"#
         let plan = try PromptFactory.decode(loose, as: PlanResponse.self)

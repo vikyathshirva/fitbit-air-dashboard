@@ -46,6 +46,8 @@ struct AnswerResponse: Codable, Equatable {
     var points: [String]?
     var confidence: Confidence?
     var sources: [String]?
+    var plan_edits: [PlanAdjustResponse.Edit]?
+    var plan_note: String?
 }
 
 struct PlanResponse: Codable, Equatable {

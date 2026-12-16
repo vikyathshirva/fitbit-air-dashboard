@@ -18,6 +18,7 @@ struct FoodChatView: View {
     @State private var showFiles = false
     @State private var showDay = false
     @State private var showSettings = false
+    @State private var jumpTo: UUID?
     @FocusState private var focused: Bool
     @EnvironmentObject private var router: AppRouter
 
@@ -45,6 +46,9 @@ struct FoodChatView: View {
                     .onChange(of: session.entries.count) { _, _ in
                         if let last = session.entries.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
+                    .onChange(of: jumpTo) { _, id in
+                        if let id { withAnimation { proxy.scrollTo(id, anchor: .top) }; jumpTo = nil }
+                    }
                 }
                 composer
             }
@@ -55,9 +59,20 @@ struct FoodChatView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     if asSheet { Button("Done") { dismiss() } } else { Button { showSettings = true } label: { Image(systemName: "gearshape") } }
                 }
-                if session.scope == .food {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { showDay = true } label: { Label(dayLabel, systemImage: "chart.pie") }
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 14) {
+                        if !session.days.isEmpty {
+                            Menu {
+                                ForEach(session.days, id: \.first) { day in
+                                    Button { jumpTo = day.first } label: {
+                                        Text(dayLabel(day.date) + " · \(day.count)")
+                                    }
+                                }
+                            } label: { Image(systemName: "calendar") }
+                        }
+                        if session.scope == .food {
+                            Button { showDay = true } label: { Label(dayLabel, systemImage: "chart.pie") }
+                        }
                     }
                 }
             }
@@ -225,6 +240,7 @@ struct ChatEntry: Identifiable, Codable {
     var content: Content
     var rid: String?
     var usage: Usage?
+    var planApplied: Bool?
 }
 
 struct ChatEntryView: View {
@@ -257,6 +273,7 @@ struct ChatEntryView: View {
             card {
                 if let headline = answer.headline { Text(headline).font(.headline) }
                 ForEach(answer.points ?? [], id: \.self) { Label($0, systemImage: "circle.fill").labelStyle(.titleOnly).font(.subheadline) }
+                if let edits = answer.plan_edits, !edits.isEmpty { PlanEditsBlock(entry: entry, answer: answer) }
                 if let sources = answer.sources, !sources.isEmpty { Text(sources.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
                 if let confidence = answer.confidence { Text("Confidence " + confidence.rawValue).font(.caption).foregroundStyle(.secondary) }
                 if let usage = entry.usage { Text(ChatEntryView.caption(usage)).font(.caption2).foregroundStyle(.secondary) }
@@ -359,6 +376,35 @@ struct FoodCard: View {
         .sheet(item: $editing) { item in
             FoodItemEditor(item: item) { updated in
                 if let index = response.items.firstIndex(where: { $0.id == item.id }) { response.items[index] = updated }
+            }
+        }
+    }
+}
+
+/// Plan changes a coach reply proposed, previewed against the active plan, with Apply.
+struct PlanEditsBlock: View {
+    let entry: ChatEntry
+    let answer: AnswerResponse
+    @EnvironmentObject private var session: CompanionSession
+    @State private var error: String?
+
+    var body: some View {
+        let preview = session.plans?.activePlan?.plan.map { PlanEditor.apply(answer.plan_edits ?? [], to: $0) }
+        VStack(alignment: .leading, spacing: 6) {
+            Divider().overlay(Color.white.opacity(0.15))
+            Label(answer.plan_note ?? "Plan changes", systemImage: "wand.and.stars").font(.subheadline.weight(.semibold))
+            if let preview {
+                ForEach(preview.applied, id: \.self) { Label($0, systemImage: "checkmark").font(.caption).foregroundStyle(.secondary) }
+                ForEach(preview.skipped, id: \.self) { Label($0, systemImage: "xmark").font(.caption).foregroundStyle(.orange) }
+            } else {
+                Text("No active plan to apply these to.").font(.caption).foregroundStyle(.secondary)
+            }
+            if let error { Text(error).font(.caption).foregroundStyle(.orange) }
+            if entry.planApplied == true {
+                Label("Applied to the plan", systemImage: "checkmark.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green)
+            } else if let preview, !preview.applied.isEmpty {
+                Button("Apply to plan") { error = session.applyPlanEdits(entry: entry) }
+                    .buttonStyle(.borderedProminent).tint(Color(hex: "#0a84ff")).font(.subheadline)
             }
         }
     }
