@@ -61,6 +61,20 @@ final class FoodStore: ObservableObject {
         return meal
     }
 
+    func meal(requestId: String) -> Meal? {
+        let descriptor = FetchDescriptor<Meal>(predicate: #Predicate { $0.requestId == requestId })
+        return (try? context.fetch(descriptor))?.first
+    }
+
+    /// Rewrites a logged meal's items after an edit in the chat.
+    func replaceItems(of meal: Meal, with response: FoodLogResponse) {
+        for item in meal.items { context.delete(item) }
+        meal.items = response.items.enumerated().map { FoodItemRecord($0.element, order: $0.offset) }
+        if let kind = response.mealKind { meal.kind = kind }
+        try? context.save()
+        version += 1
+    }
+
     func delete(_ meal: Meal) {
         context.delete(meal)
         try? context.save()

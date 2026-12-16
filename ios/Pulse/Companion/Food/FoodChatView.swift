@@ -145,7 +145,7 @@ struct FoodChatView: View {
             Text(session.scope == .coach ? "Talk to your coach" : "What did you eat?").font(.title3.weight(.semibold))
             Text(session.scope == .coach
                  ? "Training, the plan, readiness, sleep, weight, how the week is going. The coach sees your goal, today's briefing and your numbers. Food logging lives in the Food tab."
-                 : "Type it, or add a photo of a label or menu, or a PDF. You get the items back with calories and macros to check before logging. Food questions are fine too: \"what should I have for dinner to hit my protein?\" Replies are estimates.")
+                 : "Type it, or add a photo of a label or menu, or a PDF. It's logged straight away; tap an item to fix a portion, Undo to take it back. Food questions are fine too: \"what should I have for dinner to hit my protein?\" Replies are estimates.")
                 .font(.footnote).foregroundStyle(.secondary)
             Text(session.provider is ShortcutProvider
                  ? "Uses your ChatGPT subscription through the Pulse Ask shortcut. Set it up once in Settings."
@@ -348,7 +348,7 @@ struct FoodCard: View {
                 Text("\(Int(total.rounded())) kcal").font(.headline.monospacedDigit())
             }
             ForEach(Array(response.items.enumerated()), id: \.offset) { index, item in
-                Button { if !logged { editing = item } } label: {
+                Button { editing = item } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
@@ -365,7 +365,12 @@ struct FoodCard: View {
                     .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
-                .contextMenu { if !logged { Button("Remove", role: .destructive) { response.items.remove(at: index) } } }
+                .contextMenu {
+                    Button("Remove item", role: .destructive) {
+                        response.items.remove(at: index)
+                        if logged { session.updateLogged(entry: entry, response: response) }
+                    }
+                }
             }
             if let unresolved = response.unresolved, !unresolved.isEmpty {
                 Text("Not recognised: " + unresolved.joined(separator: ", ")).font(.caption).foregroundStyle(.orange)
@@ -379,6 +384,7 @@ struct FoodCard: View {
                 Spacer()
                 if logged {
                     Label("Logged", systemImage: "checkmark.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                    Button("Undo") { session.unlog(entry: entry, response: response) }.font(.caption).foregroundStyle(.secondary)
                 } else {
                     Button("Log") { session.log(entry: entry, response: response) }
                         .buttonStyle(.borderedProminent).tint(Color(hex: "#0a84ff"))
@@ -392,6 +398,7 @@ struct FoodCard: View {
         .sheet(item: $editing) { item in
             FoodItemEditor(item: item) { updated in
                 if let index = response.items.firstIndex(where: { $0.id == item.id }) { response.items[index] = updated }
+                if logged { session.updateLogged(entry: entry, response: response) }
             }
         }
     }

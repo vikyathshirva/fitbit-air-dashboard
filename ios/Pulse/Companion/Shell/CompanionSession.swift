@@ -186,8 +186,13 @@ final class CompanionSession: ObservableObject {
                 let prompt = PromptFactory.foodPrompt(rid: rid, context: context(), text: text.isEmpty ? "See the attached text." : text, attachmentText: attachmentText)
                 let (response, usage) = try await PromptFactory.request(prompt, rid: rid, intent: .food, provider: provider, images: images, log: log, as: FoodLogResponse.self)
                 entries[workingIndex].usage = ChatEntry.Usage(inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUSD: usage.costUSD, seconds: Date().timeIntervalSince(entries[workingIndex].at))
-                if response.kind == "medical-referral" { replace(at: workingIndex, with: .referral) }
-                else { replace(at: workingIndex, with: .food(response, logged: false)) }
+                if response.kind == "medical-referral" {
+                    replace(at: workingIndex, with: .referral)
+                } else {
+                    // Logged straight away; the card stays editable and the Food screen can fix it later.
+                    replace(at: workingIndex, with: .food(response, logged: false))
+                    if !response.items.isEmpty { log(entry: entries[workingIndex], response: response) }
+                }
             }
         } catch {
             replace(at: workingIndex, with: .failure(error.localizedDescription))
@@ -210,6 +215,34 @@ final class CompanionSession: ObservableObject {
                 meal.healthSampleIds = ids
                 store.touch()
             }
+        }
+    }
+
+    /// An edit on an already logged card: update the stored meal to match.
+    func updateLogged(entry: ChatEntry, response: FoodLogResponse) {
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        entries[index].content = .food(response, logged: true)
+        persist()
+        guard let meal = store.meal(requestId: response.rid) else { return }
+        let ids = meal.healthSampleIds
+        store.replaceItems(of: meal, with: response)
+        Task {
+            await HealthWriter.shared.remove(sampleIds: ids)
+            let fresh = await HealthWriter.shared.write(meal)
+            meal.healthSampleIds = fresh
+            store.touch()
+        }
+    }
+
+    /// Takes a logged card back out of the day.
+    func unlog(entry: ChatEntry, response: FoodLogResponse) {
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        entries[index].content = .food(response, logged: false)
+        persist()
+        if let meal = store.meal(requestId: response.rid) {
+            let ids = meal.healthSampleIds
+            store.delete(meal)
+            Task { await HealthWriter.shared.remove(sampleIds: ids) }
         }
     }
 
