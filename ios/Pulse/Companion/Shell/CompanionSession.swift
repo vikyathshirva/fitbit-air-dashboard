@@ -153,7 +153,7 @@ final class CompanionSession: ObservableObject {
         entries.append(ChatEntry(content: .user(text: text, attachments: attachments.map(\.label))))
         persist()
         let workingIndex = entries.count
-        entries.append(ChatEntry(content: .working(attachments.isEmpty ? "Asking…" : "Reading the attachment…")))
+        entries.append(ChatEntry(content: .working(attachments.isEmpty ? "Sending to the AI…" : "Reading the attachment…")))
         var attachmentText = ""
         for attachment in attachments {
             let extracted = await attachment.extractText()
@@ -176,7 +176,14 @@ final class CompanionSession: ObservableObject {
             replace(at: workingIndex, with: .referral)
             return
         }
-        replace(at: workingIndex, with: .working(provider is ShortcutProvider ? "Waiting for the Pulse Ask shortcut…" : "Asking \(provider.name)…"))
+        let doing: String
+        switch intent {
+        case .planCreate: doing = hasDocument ? "Reading your plan and building it…" : "Creating the plan…"
+        case .planAdjust: doing = "Reviewing last week and adjusting the plan…"
+        case .question: doing = scope == .coach ? "Coach is thinking…" : "Asking about the food…"
+        default: doing = "Working out the items and nutrition…"
+        }
+        replace(at: workingIndex, with: .working(provider is ShortcutProvider ? "Waiting for the Pulse Ask shortcut…" : doing))
         do {
             switch intent {
             case .planCreate:
