@@ -69,6 +69,7 @@
 		C5B1E0D08D8B9AAA46329114 /* LiveBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02025F4B79283E9E73EFE209 /* LiveBridge.swift */; };
 		C87EC6912C8F151FEAE219B5 /* LiveState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B15EBF3BF6C9C22434E87310 /* LiveState.swift */; };
 		C9F746898450C946C399D25A /* contracts in Resources */ = {isa = PBXBuildFile; fileRef = 32920CB7785F09ADCECD8CC7 /* contracts */; };
+		CAE96A501FBC420FCFBB12E0 /* WatchMonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5123C202C09C0AC6E59095B5 /* WatchMonitorView.swift */; };
 		CBF25F216C6658BB7C754307 /* exercises.json in Resources */ = {isa = PBXBuildFile; fileRef = 023A95E2AC12C01BB2753CE8 /* exercises.json */; };
 		D17ACA86209F045D6BFCD110 /* FoodStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1E8CD29D03E7FDA8504839 /* FoodStore.swift */; };
 		D5AAA31D8019DAA4DE10E09D /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 863360A312FB4390678D43E7 /* ReportView.swift */; };
@@ -175,6 +176,7 @@
 		4BF6233E9AF463B3C82A705B /* HealthModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModel.swift; sourceTree = "<group>"; };
 		4FBA30D234A433E58E16508B /* PulseTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PulseTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		50FE1883321D4CDD3B5D5FAB /* FoodModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodModels.swift; sourceTree = "<group>"; };
+		5123C202C09C0AC6E59095B5 /* WatchMonitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMonitorView.swift; sourceTree = "<group>"; };
 		514F6842CA6BFB6958D3D19E /* Secrets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Secrets.swift; sourceTree = "<group>"; };
 		52497C58D31E1908142FB4DA /* FoodTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodTabView.swift; sourceTree = "<group>"; };
 		52AC3B840F939960FBB6DDBE /* DotDigits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotDigits.swift; sourceTree = "<group>"; };
@@ -358,6 +360,7 @@
 				0996F88FAB6809D87E10955B /* ContentView.swift */,
 				EC76C938658C5597B2C81B14 /* PrivacyInfo.xcprivacy */,
 				CD81385556ECF1773F396A37 /* PulseWatchApp.swift */,
+				5123C202C09C0AC6E59095B5 /* WatchMonitorView.swift */,
 				F2848326E221DD56B769B824 /* WatchVitals.swift */,
 				E80329DC3A8DAC42029E7808 /* WorkoutStreamer.swift */,
 			);
@@ -601,6 +604,7 @@
 			files = (
 				5A4D5E1C0B4D4838CF4BE88B /* ContentView.swift in Sources */,
 				88B281710F31F9AD6B261B32 /* PulseWatchApp.swift in Sources */,
+				CAE96A501FBC420FCFBB12E0 /* WatchMonitorView.swift in Sources */,
 				14DDDCA14A5E9F6F0F7A81BE /* WatchVitals.swift in Sources */,
 				86B554E3B513DB11CEC1EF8A /* WorkoutStreamer.swift in Sources */,
 			);

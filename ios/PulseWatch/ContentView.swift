@@ -19,30 +19,21 @@ struct ContentView: View {
     private var companion: [String: Any] { streamer.companion }
 
     private var livePage: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "waveform.path.ecg").foregroundStyle(.red)
-                if let zone = companion["zoneName"] as? String, !zone.isEmpty, streamer.isRunning {
-                    Text(zone.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(zoneColor)
-                }
+        VStack(spacing: 4) {
+            WatchMonitorView(bpm: streamer.bpm, zone: zoneColor, accent: (companion["zoneName"] as? String).map { !$0.isEmpty } ?? false)
+            if streamer.isRunning, let zone = companion["zoneName"] as? String, !zone.isEmpty {
+                Text(zone.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(zoneColor)
             }
-            Text(streamer.bpm.map { "\($0)" } ?? "--")
-                .font(.system(size: 46, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .contentTransition(.numericText())
             if streamer.isRunning, let recording = companion["recording"] as? Bool, recording, let tracked = companion["tracked"] as? Double {
                 Text(duration(tracked) + ((companion["kcal"] as? Double).map { " · \(Int($0)) kcal" } ?? "")).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
-            } else {
+            } else if !streamer.isRunning {
                 Text(streamer.statusText).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Button("Start") { streamer.start() }.tint(.red).disabled(streamer.isBusy)
+            } else {
+                Text("Disconnect on the iPhone to stop").font(.caption2).foregroundStyle(.tertiary)
             }
-            Button(streamer.isRunning ? "Stop" : "Start") {
-                if streamer.isRunning { streamer.stop() } else { streamer.start() }
-            }
-            .tint(streamer.isRunning ? .gray : .red)
-            .disabled(streamer.isBusy)
         }
-        .padding(.horizontal)
-        .animation(.default, value: streamer.bpm)
+        .padding(.horizontal, 4)
     }
 
     private var zoneColor: Color {
