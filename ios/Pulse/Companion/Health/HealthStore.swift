@@ -37,6 +37,11 @@ final class HealthStore: ObservableObject {
 
     @Published private(set) var cache = Cache()
     @Published private(set) var refreshing = false
+    /// Bundle identifier of the only app whose samples are read; nil reads every source.
+    @Published var sourceFilter: String? = UserDefaults.standard.string(forKey: "companion.healthSource") {
+        didSet { UserDefaults.standard.set(sourceFilter, forKey: "companion.healthSource") }
+    }
+    @Published private(set) var knownSources: [(name: String, bundle: String)] = []
     private let store = HKHealthStore()
 
     var available: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -84,8 +89,8 @@ final class HealthStore: ObservableObject {
         if !force, let fetched = cache.fetchedAt, Date().timeIntervalSince(fetched) < 60 { return }
         refreshing = true
         defer { refreshing = false }
-        var days = cache.days
-        var sources = cache.sources
+        var days: [String: [Metric: Double]] = [:]
+        var sources: [Metric: String] = [:]
         let start = Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: -(HealthStore.window - 1), to: .now)!)
         for (metric, id, unit) in [(Metric.steps, HKQuantityTypeIdentifier.stepCount, HKUnit.count()),
                                    (.distance, .distanceWalkingRunning, .meter()),
@@ -119,10 +124,37 @@ final class HealthStore: ObservableObject {
 
     private struct DailyResult { var values: [String: Double] = [:]; var source: String? }
 
+    /// Apps that have written any of the read types, for the source picker.
+    func loadSources() async {
+        var found: [String: String] = [:]
+        for type in readTypes.compactMap({ $0 as? HKSampleType }) {
+            let sources: Set<HKSource> = await withCheckedContinuation { continuation in
+                let query = HKSourceQuery(sampleType: type, samplePredicate: nil) { _, sources, _ in continuation.resume(returning: sources ?? []) }
+                store.execute(query)
+            }
+            for source in sources where source.bundleIdentifier != Bundle.main.bundleIdentifier { found[source.bundleIdentifier] = source.name }
+        }
+        knownSources = found.map { (name: $0.value, bundle: $0.key) }.sorted { $0.name < $1.name }
+    }
+
+    /// Samples since `start`, restricted to the chosen source when one is set.
+    private func predicate(for type: HKSampleType, from start: Date) async -> NSPredicate {
+        let dates = HKQuery.predicateForSamples(withStart: start, end: nil)
+        guard let sourceFilter else { return dates }
+        let sources: Set<HKSource> = await withCheckedContinuation { continuation in
+            let query = HKSourceQuery(sampleType: type, samplePredicate: nil) { _, sources, _ in continuation.resume(returning: sources ?? []) }
+            store.execute(query)
+        }
+        let chosen = sources.filter { $0.bundleIdentifier == sourceFilter }
+        guard !chosen.isEmpty else { return NSPredicate(value: false) }
+        return NSCompoundPredicate(andPredicateWithSubpredicates: [dates, HKQuery.predicateForObjects(from: chosen)])
+    }
+
     private func cumulative(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date) async -> DailyResult {
         guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return DailyResult() }
+        let predicate = await predicate(for: type, from: start)
         return await withCheckedContinuation { continuation in
-            let query = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: nil),
+            let query = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: predicate,
                                                     options: .cumulativeSum, anchorDate: start, intervalComponents: DateComponents(day: 1))
             query.initialResultsHandler = { _, collection, _ in
                 var result = DailyResult()
@@ -140,8 +172,9 @@ final class HealthStore: ObservableObject {
 
     private func dailyAverage(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date) async -> DailyResult {
         guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return DailyResult() }
+        let predicate = await predicate(for: type, from: start)
         return await withCheckedContinuation { continuation in
-            let query = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: nil),
+            let query = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: predicate,
                                                     options: .discreteAverage, anchorDate: start, intervalComponents: DateComponents(day: 1))
             query.initialResultsHandler = { _, collection, _ in
                 var result = DailyResult()
@@ -163,8 +196,9 @@ final class HealthStore: ObservableObject {
     /// Sleep samples grouped into the night that ends on each day (noon to noon).
     private func sleepNights(from start: Date) async -> NightResult {
         guard let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) else { return NightResult() }
+        let predicate = await predicate(for: type, from: start.addingTimeInterval(-12 * 3600))
         return await withCheckedContinuation { continuation in
-            let query = HKSampleQuery(sampleType: type, predicate: HKQuery.predicateForSamples(withStart: start.addingTimeInterval(-12 * 3600), end: nil),
+            let query = HKSampleQuery(sampleType: type, predicate: predicate,
                                       limit: HKObjectQueryNoLimit, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]) { _, samples, _ in
                 var result = NightResult()
                 for sample in samples as? [HKCategorySample] ?? [] {
@@ -197,8 +231,9 @@ final class HealthStore: ObservableObject {
     }
 
     private func workoutMinutes(from start: Date) async -> DailyResult {
-        await withCheckedContinuation { continuation in
-            let query = HKSampleQuery(sampleType: HKWorkoutType.workoutType(), predicate: HKQuery.predicateForSamples(withStart: start, end: nil),
+        let predicate = await predicate(for: HKWorkoutType.workoutType(), from: start)
+        return await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: HKWorkoutType.workoutType(), predicate: predicate,
                                       limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
                 var result = DailyResult()
                 for workout in samples as? [HKWorkout] ?? [] where workout.sourceRevision.source.bundleIdentifier != Bundle.main.bundleIdentifier {

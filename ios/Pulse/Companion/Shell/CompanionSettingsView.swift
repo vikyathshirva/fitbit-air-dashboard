@@ -4,6 +4,7 @@ import SwiftUI
 struct CompanionSettingsView: View {
     @EnvironmentObject private var store: FoodStore
     @EnvironmentObject private var session: CompanionSession
+    @EnvironmentObject private var health: HealthStore
     @ObservedObject private var shortcut = ShortcutProvider.shared
     @Environment(\.dismiss) private var dismiss
     @State private var kg = ""
@@ -62,6 +63,15 @@ struct CompanionSettingsView: View {
                 } header: { Text("Targets").textCase(nil) } footer: {
                     Text(store.profile.kcalTarget.map { "Daily target \(Int($0.rounded())) kcal" + (store.profile.proteinTarget.map { " · protein \(Int($0.rounded())) g" } ?? "") } ?? "")
                 }
+                Section {
+                    Picker("Read Apple Health from", selection: Binding(get: { health.sourceFilter ?? "" }, set: { health.sourceFilter = $0.isEmpty ? nil : $0; Task { await health.refresh(force: true) } })) {
+                        Text("All sources").tag("")
+                        ForEach(health.knownSources, id: \.bundle) { Text($0.name).tag($0.bundle) }
+                    }
+                } header: { Text("Apple Health").textCase(nil) } footer: {
+                    Text("Pulse only reads Apple Health for heart rate, HRV, sleep, steps and workouts, and never writes those. Pick Google Health here so the Fitbit's data is the only thing read, one way: Google Health → Apple Health → Pulse.")
+                }
+                .task { await health.loadSources() }
                 Section {
                     Toggle("Write meals to Apple Health", isOn: $writeHealth)
                         .onChange(of: writeHealth) { _, on in
