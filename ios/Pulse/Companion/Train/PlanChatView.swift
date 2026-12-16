@@ -320,41 +320,50 @@ struct PlanChatView: View {
     }
 }
 
-/// Wrapping row of tappable option chips.
+/// Wrapping row of tappable option chips, sized by a real flow layout.
 struct FlowChips: View {
     let items: [String]
     let action: (String) -> Void
 
     var body: some View {
-        var width = CGFloat.zero, height = CGFloat.zero
-        return GeometryReader { proxy in
-            ZStack(alignment: .topLeading) {
-                ForEach(items, id: \.self) { item in
-                    chip(item)
-                        .alignmentGuide(.leading) { d in
-                            if abs(width - d.width) > proxy.size.width { width = 0; height -= d.height + 8 }
-                            let result = width
-                            if item == items.last { width = 0 } else { width -= d.width + 8 }
-                            return result
-                        }
-                        .alignmentGuide(.top) { _ in
-                            let result = height
-                            if item == items.last { height = 0 }
-                            return result
-                        }
+        FlowLayout(spacing: 8) {
+            ForEach(items, id: \.self) { item in
+                Button { action(item) } label: {
+                    Text(item).font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Color(hex: "#0a84ff").opacity(0.22), in: Capsule())
+                        .overlay(Capsule().stroke(Color(hex: "#0a84ff").opacity(0.6), lineWidth: 1))
+                        .foregroundStyle(.white)
                 }
             }
         }
-        .frame(height: CGFloat((items.count + 2) / 3) * 44)
+    }
+}
+
+/// Lays children out left to right, wrapping to new rows.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: width, height: y + rowHeight)
     }
 
-    private func chip(_ item: String) -> some View {
-        Button { action(item) } label: {
-            Text(item).font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(Color(hex: "#0a84ff").opacity(0.22), in: Capsule())
-                .overlay(Capsule().stroke(Color(hex: "#0a84ff").opacity(0.6), lineWidth: 1))
-                .foregroundStyle(.white)
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > bounds.width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            view.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
         }
     }
 }
