@@ -9,9 +9,24 @@ final class OpenAIProvider: AIProvider {
     let acceptsLongPrompts = true
 
     static let keyAccount = "companion.openai.key"
+    static let defaultModel = "gpt-6.2-sol"
     static var model: String {
-        get { UserDefaults.standard.string(forKey: "companion.openai.model") ?? "gpt-4.1-mini" }
+        get {
+            let stored = UserDefaults.standard.string(forKey: "companion.openai.model")
+            // The earlier default was the cheapest mini model; treat it as "not chosen".
+            return (stored == nil || stored == "gpt-4.1-mini") ? defaultModel : stored!
+        }
         set { UserDefaults.standard.set(newValue, forKey: "companion.openai.model") }
+    }
+
+    /// Reasoning effort for models that think before answering (GPT-5 and later).
+    static var reasoningEffort: String {
+        get { UserDefaults.standard.string(forKey: "companion.openai.effort") ?? "medium" }
+        set { UserDefaults.standard.set(newValue, forKey: "companion.openai.effort") }
+    }
+
+    static func isReasoningModel(_ model: String) -> Bool {
+        model.hasPrefix("gpt-5") || model.hasPrefix("gpt-6") || model.hasPrefix("o")
     }
 
     /// Keychain first, then the gitignored Secrets.swift.
@@ -24,7 +39,7 @@ final class OpenAIProvider: AIProvider {
     static var isConfigured: Bool { key != nil }
 
     /// USD per million tokens (input, output), from the pricing page, Dec 2026.
-    static let prices: [String: (Double, Double)] = ["gpt-4.1-mini": (0.40, 1.60), "gpt-4.1": (2.00, 8.00), "gpt-5-mini": (0.45, 3.60)]
+    static let prices: [String: (Double, Double)] = ["gpt-6.2-sol": (2.00, 10.00), "gpt-4.1-mini": (0.40, 1.60), "gpt-4.1": (2.00, 8.00), "gpt-5-mini": (0.45, 3.60)]
 
     func send(_ request: AIRequest) async throws -> AIReply {
         guard let key = OpenAIProvider.key else { throw FactoryError.provider("Add your OpenAI API key in Settings.") }
@@ -32,13 +47,17 @@ final class OpenAIProvider: AIProvider {
         for image in request.images {
             content.append(["type": "input_image", "image_url": "data:image/jpeg;base64," + image.base64EncodedString(), "detail": "low"])
         }
-        let body: [String: Any] = [
-            "model": OpenAIProvider.model,
+        let model = OpenAIProvider.model
+        let reasoning = OpenAIProvider.isReasoningModel(model)
+        var body: [String: Any] = [
+            "model": model,
             "input": [["role": "user", "content": content]],
             "text": ["format": ["type": "json_object"]],
-            "max_output_tokens": request.maxOutputTokens,
+            // Reasoning tokens count against the output budget, so leave room for them.
+            "max_output_tokens": request.maxOutputTokens + (reasoning ? 6000 : 0),
             "store": false,
         ]
+        if reasoning { body["reasoning"] = ["effort": OpenAIProvider.reasoningEffort] }
         var urlRequest = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
         urlRequest.httpMethod = "POST"
         urlRequest.timeoutInterval = 180
@@ -73,7 +92,7 @@ final class OpenAIProvider: AIProvider {
         }
         let usage = object["usage"] as? [String: Any] ?? [:]
         let input = usage["input_tokens"] as? Int ?? 0, output = usage["output_tokens"] as? Int ?? 0
-        let price = OpenAIProvider.prices[OpenAIProvider.model] ?? (2.0, 8.0)
+        let price = OpenAIProvider.prices[model] ?? (2.0, 10.0)
         return AIReply(text: text, inputTokens: input, outputTokens: output, costUSD: Double(input) * price.0 / 1e6 + Double(output) * price.1 / 1e6)
     }
 }

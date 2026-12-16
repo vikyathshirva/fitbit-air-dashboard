@@ -84,17 +84,26 @@ final class CompanionSession: ObservableObject {
     func context() -> CompanionContext {
         let formatter = DateFormatter()
         formatter.dateFormat = "EEE HH:mm"
-        let turns: [String] = entries.suffix(8).compactMap { entry in
+        // The coach keeps more of the thread than the food logger: the last 14
+        // turns with the reasoning, so a follow-up lands on what was just said.
+        let keep = scope == .coach ? 14 : 8
+        let turns: [String] = entries.suffix(keep).compactMap { entry in
             switch entry.content {
-            case .user(let text, _): return text.isEmpty ? nil : "user: " + String(text.prefix(160))
+            case .user(let text, _): return text.isEmpty ? nil : "user: " + String(text.prefix(240))
             case .food(let response, let logged): return "assistant: " + (logged ? "logged " : "suggested ") + response.items.map { "\($0.name) \(Int($0.kcal)) kcal" }.joined(separator: ", ")
-            case .answer(let answer): return "assistant: " + String((answer.headline ?? "").prefix(160))
+            case .answer(let answer):
+                var line = "assistant: " + String((answer.headline ?? "").prefix(240))
+                if scope == .coach, let points = answer.points, !points.isEmpty { line += " | " + points.prefix(3).joined(separator: " | ").prefix(300) }
+                if answer.plan_edits?.isEmpty == false { line += entry.planApplied == true ? " [plan edits applied]" : " [plan edits proposed, not applied]" }
+                if answer.settings?.isEmpty == false { line += entry.settingsApplied == true ? " [settings applied]" : " [settings proposed, not applied]" }
+                return line
+            case .plan(let plan, let adopted): return "assistant: " + (adopted ? "plan adopted: " : "plan proposed: ") + plan.name
             default: return nil
             }
         }
         // Earlier days, compressed, so "what did we agree on Wednesday" has something to land on.
-        let recentIds = Set(entries.suffix(8).map(\.id))
-        let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
+        let recentIds = Set(entries.suffix(keep).map(\.id))
+        let cutoff = Calendar.current.date(byAdding: .day, value: scope == .coach ? -21 : -7, to: .now)!
         let formatter2 = DateFormatter()
         formatter2.dateFormat = "EEE d MMM"
         var digest: [String] = []
@@ -108,7 +117,7 @@ final class CompanionSession: ObservableObject {
             default: break
             }
         }
-        let allTurns = Array(digest.suffix(24)) + turns
+        let allTurns = Array(digest.suffix(scope == .coach ? 40 : 24)) + turns
         return CompanionContext(profile: store.profile, intake: store.balance(), gtg: health?.gtg, sleep: health?.sleep, load: health?.loadSummary,
                                 sessions: SessionSummary.load().sorted { $0.ended > $1.ended }, plan: plans?.activePlan?.plan, routine: plans?.routine()?.day,
                                 recentTurns: allTurns, localTime: formatter.string(from: .now), goal: Goal.load(),

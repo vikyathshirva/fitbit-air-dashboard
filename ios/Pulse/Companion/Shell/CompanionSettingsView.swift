@@ -17,6 +17,7 @@ struct CompanionSettingsView: View {
     @State private var providerChoice = UserDefaults.standard.string(forKey: "companion.provider") ?? "shortcut"
     @State private var apiKey = Keychain.read(OpenAIProvider.keyAccount) ?? ""
     @State private var model = OpenAIProvider.model
+    @State private var effort = OpenAIProvider.reasoningEffort
 
     var body: some View {
         NavigationStack {
@@ -32,9 +33,17 @@ struct CompanionSettingsView: View {
                     } else {
                         SecureField(Secrets.openAIKey.hasPrefix("sk-") ? "Key compiled in; paste to override" : "API key (sk-…)", text: $apiKey)
                         Picker("Model", selection: $model) {
-                            Text("GPT-4.1 mini · cheapest").tag("gpt-4.1-mini")
-                            Text("GPT-4.1").tag("gpt-4.1")
+                            Text("GPT-6.2 Sol").tag("gpt-6.2-sol")
                             Text("GPT-5 mini").tag("gpt-5-mini")
+                            Text("GPT-4.1").tag("gpt-4.1")
+                            Text("GPT-4.1 mini · cheapest").tag("gpt-4.1-mini")
+                        }
+                        if OpenAIProvider.isReasoningModel(model) {
+                            Picker("Thinking", selection: $effort) {
+                                Text("Low").tag("low")
+                                Text("Medium").tag("medium")
+                                Text("High").tag("high")
+                            }
                         }
                     }
                 } header: { Text("AI provider").textCase(nil) } footer: {
@@ -116,6 +125,7 @@ struct CompanionSettingsView: View {
     private func save() {
         Keychain.write(apiKey.trimmingCharacters(in: .whitespacesAndNewlines), account: OpenAIProvider.keyAccount)
         OpenAIProvider.model = model
+        OpenAIProvider.reasoningEffort = effort
         UserDefaults.standard.set(providerChoice, forKey: "companion.provider")
         session.use(providerChoice == "openai" ? OpenAIProvider() : ShortcutProvider.shared)
         store.profile.kg = Double(kg.replacingOccurrences(of: ",", with: "."))
