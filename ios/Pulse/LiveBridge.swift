@@ -3,7 +3,6 @@ import Combine
 import Foundation
 import UIKit
 import WebKit
-import WidgetKit
 
 /// Receives one-second live snapshots from the web app, keeps the screen awake
 /// while a session records, and mirrors the session to a Live Activity so the
@@ -15,8 +14,6 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
     private var endTask: Task<Void, Never>?
     private var lastRest: PulseActivityAttributes.RestInfo?
     private var setStarted: Date?
-    private var lastWidgetReload = Date.distantPast
-    private var lastWidgetLive = false
     private let audio = LiveAudio()
 
     static let userScript = WKUserScript(
@@ -49,33 +46,7 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
             "restElapsed": snapshot.rest?.elapsed as Any, "restPeak": snapshot.rest?.peak as Any, "maximum": snapshot.maximum as Any,
             "strength": snapshot.strength ?? (snapshot.rest != nil),
         ])
-        share(snapshot)
         Task { await mirror(snapshot, source: body["source"] as? String ?? "fitbit") }
-    }
-
-    /// Writes the snapshot for the widgets and asks them to redraw. Reloads are
-    /// free while the app is in the foreground or has an active audio session,
-    /// which it keeps while connected, so refresh every few seconds then. Otherwise they count against the daily budget (roughly 40 to 70),
-    /// so space them out and always reload on connect and disconnect.
-    private func share(_ snapshot: Snapshot) {
-        if snapshot.connected { audio.start() } else { audio.stop() }
-        if let bpm = snapshot.bpm {
-            let zone = snapshot.zoneName.isEmpty ? snapshot.state : snapshot.zoneName
-            audio.showNowPlaying(title: "\(bpm) bpm · \(zone)", detail: snapshot.recording ? "Pulse · " + PulseFormat.duration(snapshot.tracked) : "Pulse")
-        }
-        let free = UIApplication.shared.applicationState == .active || audio.isRunning
-        let interval: TimeInterval = free ? 3 : 90
-        LiveState(bpm: snapshot.bpm, connected: snapshot.connected, status: snapshot.state,
-                  zoneName: snapshot.zoneName, zoneColor: snapshot.zoneColor, zones: snapshot.zones,
-                  recording: snapshot.recording, paused: snapshot.paused, tracked: snapshot.tracked,
-                  kcal: snapshot.kcal, rest: snapshot.rest, trace: snapshot.trace ?? [],
-                  beats: snapshot.beats ?? 0, tick: snapshot.tick ?? 0, refresh: interval,
-                  history: snapshot.history, updated: Date()).save()
-        let edge = snapshot.connected != lastWidgetLive
-        lastWidgetLive = snapshot.connected
-        guard edge || Date().timeIntervalSince(lastWidgetReload) >= interval else { return }
-        lastWidgetReload = Date()
-        WidgetCenter.shared.reloadTimelines(ofKind: LiveState.widgetKind)
     }
 
     /// A set that just ended, or a rest that reached its target, for the Train tab.
