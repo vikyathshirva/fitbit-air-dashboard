@@ -89,10 +89,10 @@ struct FoodChatView: View {
             Text("What did you eat?").font(.title3.weight(.semibold))
             Text("Type it, or add a photo of a label or menu, or a PDF. You get the items back with calories and macros to check before logging. Replies are estimates.")
                 .font(.footnote).foregroundStyle(.secondary)
-            if session.provider is ShortcutProvider {
-                Text("Uses your ChatGPT subscription through the Pulse Ask shortcut. Set it up once in Settings.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
+            Text(session.provider is ShortcutProvider
+                 ? "Uses your ChatGPT subscription through the Pulse Ask shortcut. Set it up once in Settings."
+                 : "Uses the OpenAI API with your key, in the background. Photos of food are understood directly.")
+                .font(.footnote).foregroundStyle(.secondary)
         }
         .padding(.top, 8)
     }

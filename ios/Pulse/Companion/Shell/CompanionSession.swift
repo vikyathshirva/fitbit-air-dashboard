@@ -51,7 +51,7 @@ final class CompanionSession: ObservableObject {
             replace(at: workingIndex, with: .referral)
             return
         }
-        replace(at: workingIndex, with: .working(provider is ShortcutProvider ? "Waiting for the Pulse Ask shortcut…" : "Asking…"))
+        replace(at: workingIndex, with: .working(provider is ShortcutProvider ? "Waiting for the Pulse Ask shortcut…" : "Asking \(provider.name)…"))
         do {
             switch intent {
             case .question:

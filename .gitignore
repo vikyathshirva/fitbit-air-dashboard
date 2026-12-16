@@ -6,3 +6,6 @@ node_modules/
 .DS_Store
 .vercel
 .env*
+
+# Local API keys
+ios/Pulse/Companion/Providers/Secrets.swift

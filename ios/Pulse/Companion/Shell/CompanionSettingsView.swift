@@ -11,16 +11,33 @@ struct CompanionSettingsView: View {
     @State private var age = ""
     @State private var writeHealth = HealthWriter.enabled
     @State private var showLog = false
+    @State private var providerChoice = UserDefaults.standard.string(forKey: "companion.provider") ?? "shortcut"
+    @State private var apiKey = Keychain.read(OpenAIProvider.keyAccount) ?? ""
+    @State private var model = OpenAIProvider.model
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Provider", value: session.provider.name)
-                    TextField("Shortcut name", text: $shortcut.shortcutName)
-                    NavigationLink("How to set up the shortcut") { ShortcutGuide() }
-                } header: { Text("ChatGPT").textCase(nil) } footer: {
-                    Text("Requests run through the Pulse Ask shortcut on your own ChatGPT subscription. The OpenAI API key provider comes in a later phase.")
+                    Picker("Provider", selection: $providerChoice) {
+                        Text("ChatGPT shortcut").tag("shortcut")
+                        Text("OpenAI API").tag("openai")
+                    }
+                    if providerChoice == "shortcut" {
+                        TextField("Shortcut name", text: $shortcut.shortcutName)
+                        NavigationLink("How to set up the shortcut") { ShortcutGuide() }
+                    } else {
+                        SecureField(Secrets.openAIKey.hasPrefix("sk-") ? "Key compiled in; paste to override" : "API key (sk-…)", text: $apiKey)
+                        Picker("Model", selection: $model) {
+                            Text("GPT-4.1 mini · cheapest").tag("gpt-4.1-mini")
+                            Text("GPT-4.1").tag("gpt-4.1")
+                            Text("GPT-5 mini").tag("gpt-5-mini")
+                        }
+                    }
+                } header: { Text("AI provider").textCase(nil) } footer: {
+                    Text(providerChoice == "shortcut"
+                         ? "Runs on your ChatGPT subscription through the Pulse Ask shortcut; the phone hops to Shortcuts for each request."
+                         : "Runs in the background on your own OpenAI API key (pay as you go, about a tenth of a cent per meal) and can read plate photos. The key stays in the Keychain on this phone.")
                 }
                 Section {
                     field("Weight", text: $kg, unit: "kg")
@@ -73,6 +90,10 @@ struct CompanionSettingsView: View {
     }
 
     private func save() {
+        Keychain.write(apiKey.trimmingCharacters(in: .whitespacesAndNewlines), account: OpenAIProvider.keyAccount)
+        OpenAIProvider.model = model
+        UserDefaults.standard.set(providerChoice, forKey: "companion.provider")
+        session.use(providerChoice == "openai" ? OpenAIProvider() : ShortcutProvider.shared)
         store.profile.kg = Double(kg.replacingOccurrences(of: ",", with: "."))
         store.profile.heightCm = Double(height.replacingOccurrences(of: ",", with: "."))
         store.profile.age = Int(age)
@@ -86,8 +107,9 @@ struct ShortcutGuide: View {
                 Text("1. Open the Shortcuts app and create a new shortcut named **Pulse Ask**.")
                 Text("2. In its details, turn on *Receive input from* with **Text**.")
                 Text("3. Add the action **Ask ChatGPT** and set its text to *Shortcut Input*.")
-                Text("4. Add **Stop and Output** with the ChatGPT result.")
-                Text("5. Come back and send a message. Pulse opens the shortcut and reads its reply.")
+                Text("4. Add **Stop and Output** with the ChatGPT result. Tap its arrow and set *If there's nowhere to output* to **Do Nothing**.")
+                Text("5. On Ask ChatGPT, tap the arrow and turn off **Show When Run**, so the result isn't shown in Shortcuts first.")
+                Text("6. Come back and send a message. Pulse opens the shortcut and returns with the reply on its own.")
             } footer: {
                 Text("The ChatGPT app must be installed and signed in. Each request runs on your subscription; Pulse never sees your account.")
             }
