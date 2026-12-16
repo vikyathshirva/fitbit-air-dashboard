@@ -13,6 +13,10 @@ final class WorkoutStreamer: NSObject, ObservableObject {
     @Published private(set) var statusText = "Open Pulse on your iPhone and choose Watch."
     /// Today's picture from the phone: score, food, goal, routine, live zone.
     @Published private(set) var companion: [String: Any] = [:]
+    /// The latest cue from the phone's workout guide.
+    @Published private(set) var nudge: String?
+    @Published private(set) var nudgeKind: String?
+    private var nudgeCounter = 0
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -187,18 +191,44 @@ extension WorkoutStreamer: WCSessionDelegate {
     }
 
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        DispatchQueue.main.async { self.companion = applicationContext }
+        DispatchQueue.main.async {
+            self.companion = applicationContext
+            if (applicationContext["guide"] as? [String: Any]) == nil { self.nudge = nil; self.nudgeKind = nil }
+        }
+    }
+
+    /// Reps and weight entered on the wrist go to the phone's guide.
+    func logSet(reps: Int?, weight: Double?) {
+        var payload: [String: Any] = [HeartRateMessage.command: "logSet"]
+        if let reps { payload["reps"] = reps }
+        if let weight { payload["weight"] = weight }
+        send(payload, guaranteed: true)
+        var guide = companion["guide"] as? [String: Any] ?? [:]
+        guide["pendingSet"] = false
+        companion["guide"] = guide
     }
 
     func sessionReachabilityDidChange(_ session: WCSession) {
         phoneReachable = session.isReachable
     }
 
+    private func receiveNudge(_ message: [String: Any]) -> Bool {
+        guard let kind = message["nudge"] as? String else { return false }
+        DispatchQueue.main.async {
+            self.nudgeCounter += 1
+            self.nudge = message["text"] as? String
+            self.nudgeKind = kind + "#\(self.nudgeCounter)"
+        }
+        return true
+    }
+
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        if receiveNudge(message) { return }
         handle(message)
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        if receiveNudge(userInfo) { return }
         handle(userInfo)
     }
 }

@@ -147,6 +147,16 @@ final class WatchBridge: NSObject, ObservableObject, WKScriptMessageHandler, WCS
         try? WCSession.default.updateApplicationContext(context)
     }
 
+    /// A cue the watch should show and buzz for right now.
+    func nudge(_ payload: [String: Any]) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        if WCSession.default.isReachable {
+            WCSession.default.sendMessage(payload, replyHandler: nil, errorHandler: nil)
+        } else {
+            WCSession.default.transferUserInfo(payload)
+        }
+    }
+
     // MARK: Native → web view
 
     private func reject(_ id: Int, _ message: String) {
@@ -206,6 +216,10 @@ final class WatchBridge: NSObject, ObservableObject, WKScriptMessageHandler, WCS
 
     private func handle(_ message: [String: Any]) {
         DispatchQueue.main.async { [self] in
+            if message[HeartRateMessage.command] as? String == "logSet" {
+                NotificationCenter.default.post(name: .companionWatchLogSet, object: nil, userInfo: ["reps": message["reps"] as Any, "weight": message["weight"] as Any])
+                return
+            }
             if let state = message[HeartRateMessage.state] as? String {
                 switch state {
                 case HeartRateMessage.streaming:

@@ -10,6 +10,9 @@ final class WatchVitals: ObservableObject {
     @Published private(set) var steps: Double?
     @Published private(set) var sleepHours: Double?
     @Published private(set) var updated: Date?
+    @Published private(set) var hrvWeek: [Double?] = []
+    @Published private(set) var restingWeek: [Double?] = []
+    @Published private(set) var stepsWeek: [Double?] = []
 
     private let store = HKHealthStore()
     private var authorised = false
@@ -46,6 +49,25 @@ final class WatchVitals: ObservableObject {
         sleep(since: start.addingTimeInterval(-18 * 3600)) { [weak self] hours in
             DispatchQueue.main.async { self?.sleepHours = hours }
         }
+        let weekStart = Calendar.current.date(byAdding: .day, value: -6, to: start)!
+        daily(.heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), cumulative: false, from: weekStart) { [weak self] list in DispatchQueue.main.async { self?.hrvWeek = list } }
+        daily(.restingHeartRate, unit: HKUnit.count().unitDivided(by: .minute()), cumulative: false, from: weekStart) { [weak self] list in DispatchQueue.main.async { self?.restingWeek = list } }
+        daily(.stepCount, unit: .count(), cumulative: true, from: weekStart) { [weak self] list in DispatchQueue.main.async { self?.stepsWeek = list } }
+    }
+
+    /// One value per day for the last seven days, oldest first.
+    private func daily(_ id: HKQuantityTypeIdentifier, unit: HKUnit, cumulative: Bool, from start: Date, completion: @escaping ([Double?]) -> Void) {
+        guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return completion([]) }
+        let query = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: nil),
+                                                options: cumulative ? .cumulativeSum : .discreteAverage, anchorDate: start, intervalComponents: DateComponents(day: 1))
+        query.initialResultsHandler = { _, collection, _ in
+            var list: [Double?] = []
+            collection?.enumerateStatistics(from: start, to: .now) { statistics, _ in
+                list.append(cumulative ? statistics.sumQuantity()?.doubleValue(for: unit) : statistics.averageQuantity()?.doubleValue(for: unit))
+            }
+            completion(list)
+        }
+        store.execute(query)
     }
 
     private func average(_ id: HKQuantityTypeIdentifier, unit: HKUnit, since: Date, completion: @escaping (Double?) -> Void) {

@@ -27,6 +27,7 @@ struct MonitorView: View {
             .background(Color.black.ignoresSafeArea())
             .onAppear {
                 WatchContext.shared.push = { [weak watch] context in watch?.pushContext(context) }
+                WatchContext.shared.nudge = { [weak watch] payload in watch?.nudge(payload) }
                 let updater: ([String: Any]) -> Void = { values in settings.call("updateProfile", argument: values) { _ in } }
                 coach.session.webProfileUpdater = updater
                 foodSession.webProfileUpdater = updater

@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 /// Three pages: live heart rate, today's picture from the phone, and vitals
@@ -9,6 +10,7 @@ struct ContentView: View {
     var body: some View {
         TabView {
             livePage
+            WatchWorkoutPage(streamer: streamer)
             todayPage
             vitalsPage
         }
@@ -99,8 +101,11 @@ struct ContentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 vital("HRV", vitals.hrv.map { String(format: "%.0f ms", $0) }, "waveform.path.ecg")
+                weekChart(vitals.hrvWeek, color: .blue, bars: false)
                 vital("Resting HR", vitals.restingHR.map { String(format: "%.0f bpm", $0) }, "heart.fill")
+                weekChart(vitals.restingWeek, color: .red, bars: false)
                 vital("Steps", vitals.steps.map { String(format: "%.0f", $0) }, "figure.walk")
+                weekChart(vitals.stepsWeek, color: .green, bars: true)
                 vital("Sleep", vitals.sleepHours.map { String(format: "%.1f h", $0) }, "moon.zzz.fill")
                 if let updated = vitals.updated { Text("Updated " + updated.formatted(date: .omitted, time: .shortened)).font(.caption2).foregroundStyle(.tertiary) }
                 Button("Refresh") { vitals.refresh() }.font(.caption)
@@ -108,6 +113,27 @@ struct ContentView: View {
             .padding(.horizontal, 6)
         }
         .navigationTitle("Vitals")
+    }
+
+    @ViewBuilder
+    private func weekChart(_ values: [Double?], color: Color, bars: Bool) -> some View {
+        if values.compactMap({ $0 }).count >= 2 {
+            Chart {
+                ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                    if let value {
+                        if bars {
+                            BarMark(x: .value("Day", index), y: .value("v", value)).foregroundStyle(color).cornerRadius(2)
+                        } else {
+                            LineMark(x: .value("Day", index), y: .value("v", value)).foregroundStyle(color).interpolationMethod(.monotone)
+                            PointMark(x: .value("Day", index), y: .value("v", value)).foregroundStyle(color).symbolSize(10)
+                        }
+                    }
+                }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden)
+            .chartYScale(domain: bars ? .automatic : .automatic(includesZero: false))
+            .frame(height: 34)
+        }
     }
 
     private func vital(_ title: String, _ value: String?, _ symbol: String) -> some View {

@@ -104,6 +104,17 @@ struct RootView: View {
             plans.detectedSetEnded(index: info["index"] as? Int ?? 0, peak: info["peak"] as? Int, duration: info["duration"] as? Int, routine: plans.routine())
             if guide.active { plans.pendingSet = nil }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .companionWatchLogSet)) { note in
+            let info = note.userInfo ?? [:]
+            if guide.pendingSet != nil {
+                guide.saveSet(reps: info["reps"] as? Int, weightKg: info["weight"] as? Double)
+            } else if let pending = plans.pendingSet {
+                pending.reps = info["reps"] as? Int
+                pending.weightKg = info["weight"] as? Double
+                plans.update(pending)
+                plans.pendingSet = nil
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .companionRestReady)) { note in
             if let toTarget = note.userInfo?["toTarget"] as? Int { plans.detectedRestReady(toTarget: toTarget) }
         }
@@ -154,16 +165,39 @@ final class WatchContext {
         send(force: true)
     }
 
+    var nudge: (([String: Any]) -> Void)?
+    private var guide: [String: Any] = [:]
+
     func updateLive(zoneName: String, zoneColor: String, recording: Bool, tracked: Double, kcal: Double?) {
         live = ["zoneName": zoneName, "zoneColor": zoneColor, "recording": recording, "tracked": tracked]
         if let kcal { live["kcal"] = kcal }
         send(force: false)
     }
 
+    /// The workout guide's state for the watch's Workout page.
+    func updateGuide(_ state: [String: Any]?) {
+        guide = state ?? [:]
+        send(force: true)
+    }
+
+    private var lastGuidePush = Date.distantPast
+    func updateGuideThrottled(_ state: [String: Any]?) {
+        guard Date().timeIntervalSince(lastGuidePush) >= 5 else { return }
+        lastGuidePush = Date()
+        updateGuide(state)
+    }
+
+    /// An immediate cue: ready, set ended, warning. The watch plays a haptic.
+    func sendNudge(kind: String, text: String) {
+        nudge?(["nudge": kind, "text": text])
+    }
+
     private func send(force: Bool) {
         guard force || Date().timeIntervalSince(lastPush) >= 5 else { return }
         lastPush = Date()
-        push?(companion.merging(live) { $1 })
+        var merged = companion.merging(live) { $1 }
+        if !guide.isEmpty { merged["guide"] = guide }
+        push?(merged)
     }
 }
 
@@ -191,6 +225,7 @@ extension Notification.Name {
     static let companionSetEnded = Notification.Name("companion.setEnded")
     static let companionRestReady = Notification.Name("companion.restReady")
     static let companionLive = Notification.Name("companion.live")
+    static let companionWatchLogSet = Notification.Name("companion.watchLogSet")
 }
 
 struct ComingSoon: View {

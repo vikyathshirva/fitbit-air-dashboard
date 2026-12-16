@@ -83,6 +83,7 @@ final class WorkoutGuide: ObservableObject {
         guard active else { return }
         updatePhase()
         watchOverload()
+        if phase == .resting { WatchContext.shared.updateGuideThrottled(watchState()) }
     }
 
     private func begin() {
@@ -97,6 +98,7 @@ final class WorkoutGuide: ObservableObject {
             exerciseIndex = firstIncompleteExercise()
             plans.currentExercise = exercise?.name
             message = exercise.map { "First up: \($0.name). \(describe($0)). Start when you're set." } ?? "Sets will be logged as you go."
+            pushWatch(nudge: ("start", message))
         } else {
             needsDay = plans.activePlan?.plan != nil
             message = needsDay ? "No planned day today. Pick a day from the plan, or train free and I'll log the sets."
@@ -134,6 +136,7 @@ final class WorkoutGuide: ObservableObject {
         active = false
         phase = .done
         message = "Workout finished. " + summaryLine()
+        WatchContext.shared.updateGuide(nil)
     }
 
     func end() {
@@ -155,12 +158,14 @@ final class WorkoutGuide: ObservableObject {
                 phase = .working
                 message = exercise.map { "Set \(setsDone + 1) of \($0.sets.count): \($0.name)" + (nextPrescription.map { " · \($0.label)" + ($0.load.map { " · \($0)" } ?? "") } ?? "") } ?? "Set running"
                 warning = nil
+                pushWatch()
             }
         case "resting":
             if phase != .resting, lastRestState == "working" || pendingSet != nil {
                 phase = .resting
                 let seconds = nextPrescription?.rest_s
                 message = "Rest. " + (seconds.map { "Plan says \($0) s; " } ?? "") + "the ring turns green when your heart rate is back."
+                pushWatch()
             }
         case "ready":
             if phase != .ready {
@@ -174,6 +179,7 @@ final class WorkoutGuide: ObservableObject {
                 if cappedRests >= 2 {
                     warning = "Two rests hit the cap without your heart rate coming back. Take another minute, or drop the last set of this exercise."
                 }
+                pushWatch(nudge: ("ready", message))
             }
         default:
             break
@@ -208,6 +214,7 @@ final class WorkoutGuide: ObservableObject {
         if let peak, peak >= Int(Double(maxHR) * 0.92) { text += " That peak was near your maximum; rest fully before the next one." }
         message = text
         haptics.notificationOccurred(.success)
+        pushWatch(nudge: ("setEnded", "Set \(setsDone) done. Reps and weight?"))
     }
 
     func saveSet(reps: Int?, weightKg: Double?) {
@@ -218,6 +225,7 @@ final class WorkoutGuide: ObservableObject {
         self.pendingSet = nil
         advanceIfExerciseDone()
         if phase != .done { message = "Logged. " + restAdvice + "." }
+        pushWatch()
     }
 
     func skipExercise() {
@@ -244,6 +252,7 @@ final class WorkoutGuide: ObservableObject {
                 warning = "Heart rate \(bpm), at your maximum. Stop the set and rest until it's well down."
                 haptics.notificationOccurred(.warning)
                 notify("Stop and rest", "Heart rate \(bpm) bpm is at your maximum.")
+                pushWatch(nudge: ("warning", warning!))
             }
         } else {
             highSince = nil
@@ -258,6 +267,35 @@ final class WorkoutGuide: ObservableObject {
         if let rest = first?.rest_s { text += ", \(rest) s rest" }
         if let rpe = exercise.target_rpe { text += String(format: ", RPE %.0f", rpe) }
         return text
+    }
+
+    /// What the watch shows: exercise, set, phase, rest, next prescription.
+    func watchState() -> [String: Any]? {
+        guard active else { return nil }
+        var state: [String: Any] = ["phase": phaseName, "message": message, "setsDone": setsDone, "setsPrescribed": setsPrescribed, "pendingSet": pendingSet != nil]
+        if let exercise { state["exercise"] = exercise.name }
+        if let next = nextPrescription { state["next"] = next.label + (next.load.map { " · \($0)" } ?? "") }
+        if let target = live.restTarget { state["restTarget"] = target }
+        if let elapsed = live.restElapsed { state["restElapsed"] = elapsed }
+        if let planned = nextPrescription?.rest_s { state["restPlanned"] = planned }
+        if let warning { state["warning"] = warning }
+        if let last = plans.logs(forExercise: exercise?.name ?? "").first, let reps = last.reps { state["lastReps"] = reps; if let kg = last.weightKg { state["lastKg"] = kg } }
+        return state
+    }
+
+    private var phaseName: String {
+        switch phase {
+        case .idle: return "idle"
+        case .ready: return "ready"
+        case .working: return "working"
+        case .resting: return "resting"
+        case .done: return "done"
+        }
+    }
+
+    private func pushWatch(nudge: (String, String)? = nil) {
+        WatchContext.shared.updateGuide(watchState())
+        if let nudge { WatchContext.shared.sendNudge(kind: nudge.0, text: nudge.1) }
     }
 
     func summaryLine() -> String {

@@ -41,6 +41,7 @@
 		6B62D0E08E2485BCDCE253F0 /* PulseActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFB107641C9BB319F76B778E /* PulseActivity.swift */; };
 		6CA0DA189C0161F5BE1B5373 /* LiveState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B15EBF3BF6C9C22434E87310 /* LiveState.swift */; };
 		6E11AD0EB3DB69E53EE28D0D /* PlanStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8612F8C939C2FCF8258862 /* PlanStore.swift */; };
+		768D2A2C082FAD9C15CA5B95 /* WatchWorkoutPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60FC1E2FE633659C67339EBB /* WatchWorkoutPage.swift */; };
 		7A3037BC99CE83FA5EBD02BC /* CoachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E443F3EEA0119EA35560E5E /* CoachView.swift */; };
 		7C233CE9CB2743A413DF0954 /* InsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29CF0B64775151DFA29C4575 /* InsightsView.swift */; };
 		83B13481B16FAA6F4E3CC0D5 /* TrendDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23FCDE052B9F1B7587478F7D /* TrendDetailView.swift */; };
@@ -183,6 +184,7 @@
 		52497C58D31E1908142FB4DA /* FoodTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodTabView.swift; sourceTree = "<group>"; };
 		52AC3B840F939960FBB6DDBE /* DotDigits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotDigits.swift; sourceTree = "<group>"; };
 		5C9993A523349F882C1D6952 /* CompanionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionTests.swift; sourceTree = "<group>"; };
+		60FC1E2FE633659C67339EBB /* WatchWorkoutPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkoutPage.swift; sourceTree = "<group>"; };
 		616C87188CFB35B80E39A3C0 /* LiveAudioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAudioTests.swift; sourceTree = "<group>"; };
 		658BC99EE552C7E68CBA5EB8 /* PulseWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PulseWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6A93C514CD294258518A607A /* Providers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Providers.swift; sourceTree = "<group>"; };
@@ -365,6 +367,7 @@
 				CD81385556ECF1773F396A37 /* PulseWatchApp.swift */,
 				5123C202C09C0AC6E59095B5 /* WatchMonitorView.swift */,
 				F2848326E221DD56B769B824 /* WatchVitals.swift */,
+				60FC1E2FE633659C67339EBB /* WatchWorkoutPage.swift */,
 				E80329DC3A8DAC42029E7808 /* WorkoutStreamer.swift */,
 			);
 			path = PulseWatch;
@@ -609,6 +612,7 @@
 				88B281710F31F9AD6B261B32 /* PulseWatchApp.swift in Sources */,
 				CAE96A501FBC420FCFBB12E0 /* WatchMonitorView.swift in Sources */,
 				14DDDCA14A5E9F6F0F7A81BE /* WatchVitals.swift in Sources */,
+				768D2A2C082FAD9C15CA5B95 /* WatchWorkoutPage.swift in Sources */,
 				86B554E3B513DB11CEC1EF8A /* WorkoutStreamer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
