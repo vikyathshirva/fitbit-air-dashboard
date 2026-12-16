@@ -14,6 +14,8 @@ struct CompanionWidgetState: Codable {
     var proteinG: Double
     var proteinTargetG: Double?
     var burnedKcal: Double?
+    var goalText: String?
+    var goalDaysLeft: Int?
     var updated: Date
 
     static func load() -> CompanionWidgetState? {
@@ -26,5 +28,5 @@ struct CompanionWidgetState: Codable {
     }
 
     static let sample = CompanionWidgetState(gtgScore: 72, band: "Maintain", reason: "Slept well; load steady", confidence: "High",
-                                             intakeKcal: 1420, targetKcal: 2200, remainingKcal: 780, proteinG: 96, proteinTargetG: 128, burnedKcal: 1650, updated: .now)
+                                             intakeKcal: 1420, targetKcal: 2200, remainingKcal: 780, proteinG: 96, proteinTargetG: 128, burnedKcal: 1650, goalText: "Visible abs by March", goalDaysLeft: 61, updated: .now)
 }

@@ -12,10 +12,13 @@ struct HealthView: View {
     @State private var refreshTick = 0
     @State private var showAsk = false
     @State private var span = 7
+    @State private var showGoal = false
+    @State private var planText: String?
 
     var body: some View {
         NavigationStack {
             List {
+                goalSection
                 gtgSection
                 if health.available && !health.cache.authorised { connectSection }
                 Section {
@@ -26,6 +29,7 @@ struct HealthView: View {
                     row("Active energy", metric: .activeEnergy, unit: "kcal", format: "%.0f")
                 } header: { Text("Body").textCase(nil) }
                 sleepSection
+                BodySection()
                 trainingSection
                 intakeSection
                 Section {
@@ -37,12 +41,43 @@ struct HealthView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showAsk = true } label: { Label("Ask Coach", systemImage: "bubble.left.and.text.bubble.right") } } }
             .sheet(isPresented: $showAsk) { FoodChatView(asSheet: true) }
+            .sheet(isPresented: $showGoal) { GoalSetupView(onPlan: { planText = $0 }) }
+            .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { seed in PlanCreateView(initialPrompt: seed.text) }
             .refreshable { await health.refresh(force: true); refreshTick += 1 }
             .task { await health.refresh() }
             .sheet(isPresented: $showCheckIn) { CheckInView() }
             .sheet(isPresented: $showSleepEntry) { ManualSleepView() }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private struct PlanSeed: Identifiable { var text: String; var id: String { text } }
+
+    private var goalSection: some View {
+        Section {
+            if let goal = model.goal {
+                Button { showGoal = true } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(goal.text).font(.headline).foregroundStyle(.white)
+                            Spacer()
+                            Image(systemName: "pencil").foregroundStyle(.secondary)
+                        }
+                        let current = model.body.latestWeight()?.0 ?? food.profile.kg
+                        if let progress = goal.weightProgress(current: current), let start = goal.startWeightKg, let target = goal.targetWeightKg {
+                            ProgressView(value: min(1, progress)).tint(progress >= goal.timeFraction ? .green : .orange)
+                            Text(String(format: "%.1f of %.1f kg (%d%%) · %d days left", abs((current ?? start) - start), abs(target - start), Int(progress * 100), goal.daysLeft))
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            ProgressView(value: goal.timeFraction).tint(Color(hex: "#41c6ff"))
+                            Text("\(goal.daysLeft) days left of \(goal.totalDays) · add a target weight to track progress").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } else {
+                Button { showGoal = true } label: { Label("Set your goal", systemImage: "target") }
+            }
+        } header: { Text("Goal").textCase(nil) }
     }
 
     private var gtgSection: some View {
@@ -62,8 +97,9 @@ struct HealthView: View {
                     }
                 }
                 Text(gtg.reason).font(.subheadline)
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     component("HRV", gtg.hrv); component("Rest HR", gtg.restingHR); component("Sleep", gtg.sleep); component("Load", gtg.load)
+                    component("Water", gtg.hydration); component("Weight", gtg.weightTrend)
                 }
                 Button(model.checkIn == nil ? "Morning check-in" : "Check-in done · energy \(model.checkIn!.energy), soreness \(model.checkIn!.soreness)") { showCheckIn = true }
                     .font(.footnote)
@@ -72,7 +108,7 @@ struct HealthView: View {
         } header: {
             Text("Good to go · today").textCase(nil)
         } footer: {
-            Text("HRV 30%, sleep 30%, load 25%, resting heart rate 15%, each against your own 28-day baseline; a hard day yesterday takes 10 off. Push ≥ 75, Maintain 55–74, Easy 40–54, Rest below 40.")
+            Text("HRV 30%, sleep 30%, load 25%, resting heart rate 15%, water 10%, weight trend 5%, each against your own baseline and goal; a hard day yesterday takes 10 off. Push ≥ 75, Maintain 55–74, Easy 40–54, Rest below 40.")
         }
     }
 

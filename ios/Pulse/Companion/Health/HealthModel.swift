@@ -9,6 +9,21 @@ final class HealthModel: ObservableObject {
 
     let health: HealthStore
     let food: FoodStore
+    @Published var body = BodyLog.load()
+    var goal: Goal? { Goal.load() }
+    var waterTargetMl: Double { max(2000, (food.profile.kg ?? 70) * 35) }
+
+    func logWeight(_ kg: Double) {
+        body.days[Meal.dayKey(.now), default: BodyLog.Day()].weightKg = kg
+        body.save()
+        Task { await HealthWriter.shared.writeWeight(kg) }
+    }
+
+    func logWater(ml: Double) {
+        body.days[Meal.dayKey(.now), default: BodyLog.Day()].waterMl += ml
+        body.save()
+        Task { await HealthWriter.shared.writeWater(ml) }
+    }
     @Published var checkIn: CheckIn? {
         didSet { if let data = try? JSONEncoder().encode(checkIn) { UserDefaults.standard.set(data, forKey: "companion.checkIn") } }
     }
@@ -51,10 +66,14 @@ final class HealthModel: ObservableObject {
 
     var gtg: Scores.GTG {
         let loads = self.loads
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: .now)!
+        let water = body.water(on: yesterday)
         return Scores.gtg(Scores.GTGInput(
             hrvSeries: health.series(.hrv), restingHRSeries: health.series(.restingHR), sleep: sleep, load: loadSummary,
             yesterdayZone3Minutes: yesterdayZone3Minutes, yesterdayLoad: loads.count >= 2 ? loads[loads.count - 2] : 0,
-            checkInEnergy: checkIn?.energy, checkInSoreness: checkIn?.soreness))
+            checkInEnergy: checkIn?.energy, checkInSoreness: checkIn?.soreness,
+            hydrationFraction: water > 0 ? water / waterTargetMl : nil,
+            weeklyWeightChange: body.weeklyChangeFraction(), goalKind: goal?.kind.rawValue))
     }
 }
 

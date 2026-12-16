@@ -12,6 +12,7 @@ struct CompanionSettingsView: View {
     @State private var writeHealth = HealthWriter.enabled
     @State private var writeWorkouts = WorkoutWriter.enabled
     @State private var showLog = false
+    @State private var showGoal = false
     @State private var providerChoice = UserDefaults.standard.string(forKey: "companion.provider") ?? "shortcut"
     @State private var apiKey = Keychain.read(OpenAIProvider.keyAccount) ?? ""
     @State private var model = OpenAIProvider.model
@@ -40,6 +41,9 @@ struct CompanionSettingsView: View {
                          ? "Runs on your ChatGPT subscription through the Pulse Ask shortcut; the phone hops to Shortcuts for each request."
                          : "Runs in the background on your own OpenAI API key (pay as you go, about a tenth of a cent per meal) and can read plate photos. The key stays in the Keychain on this phone.")
                 }
+                Section {
+                    Button { showGoal = true } label: { LabeledContent("Goal", value: Goal.load()?.text ?? "Not set") }.foregroundStyle(.white)
+                } footer: { Text("The coach, targets and plans follow the goal until you change it here.") }
                 Section {
                     field("Weight", text: $kg, unit: "kg")
                     field("Height", text: $height, unit: "cm")
@@ -86,6 +90,7 @@ struct CompanionSettingsView: View {
                 age = store.profile.age.map(String.init) ?? ""
             }
             .sheet(isPresented: $showLog) { RequestLogView(log: session.log) }
+            .sheet(isPresented: $showGoal) { GoalSetupView() }
         }
         .preferredColorScheme(.dark)
     }

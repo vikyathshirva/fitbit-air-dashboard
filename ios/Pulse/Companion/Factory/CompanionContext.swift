@@ -14,6 +14,10 @@ struct CompanionContext {
     var routine: PlanResponse.Day?
     var recentTurns: [String]
     var localTime: String
+    var goal: Goal?
+    var currentWeightKg: Double?
+    var weeklyWeightChange: Double?
+    var waterTodayMl: Double?
 
     func json() -> String {
         var object: [String: Any] = ["local_time": localTime, "cuisine_hint": profile.cuisineHint]
@@ -24,6 +28,17 @@ struct CompanionContext {
         if let height = profile.heightCm { person["height_cm"] = height }
         person["goal"] = profile.goalOffset < 0 ? "lose fat, \(Int(-profile.goalOffset)) kcal/day deficit" : profile.goalOffset > 0 ? "gain, \(Int(profile.goalOffset)) kcal/day surplus" : "maintain"
         person["protein_g_per_kg"] = profile.proteinPerKg
+        if let goal {
+            var g: [String: Any] = ["kind": goal.kind.rawValue, "text": goal.text, "days_left": goal.daysLeft, "deadline": goal.deadline.formatted(.dateTime.day().month(.abbreviated).year())]
+            if let start = goal.startWeightKg { g["start_kg"] = start }
+            if let target = goal.targetWeightKg { g["target_kg"] = target }
+            if let progress = goal.weightProgress(current: currentWeightKg) { g["weight_progress_pct"] = Int((progress * 100).rounded()) }
+            g["time_elapsed_pct"] = Int((goal.timeFraction * 100).rounded())
+            object["goal"] = g
+        }
+        if let currentWeightKg { person["current_kg"] = currentWeightKg }
+        if let change = weeklyWeightChange { person["weight_change_pct_per_week"] = (change * 1000).rounded() / 10 }
+        if let waterTodayMl { person["water_today_ml"] = Int(waterTodayMl) }
         object["profile"] = person
         var today: [String: Any] = ["eaten_kcal": Int(intake.intake.rounded()), "protein_g": Int(intake.protein.rounded()),
                                     "carbs_g": Int(intake.carbs.rounded()), "fat_g": Int(intake.fat.rounded())]

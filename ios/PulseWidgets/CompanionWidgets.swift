@@ -74,7 +74,7 @@ struct GTGWidgetView: View {
                 }
                 Text(state?.reason ?? "Open the Health tab to compute").font(.caption2).foregroundStyle(.secondary).lineLimit(2)
                 Spacer(minLength: 0)
-                Text((state?.confidence ?? "") + (state.map { " · " + $0.updated.formatted(date: .omitted, time: .shortened) } ?? "")).font(.caption2).foregroundStyle(.tertiary)
+                Text(state?.goalDaysLeft.map { "\($0) days to goal" } ?? (state?.confidence ?? "")).font(.caption2).foregroundStyle(.tertiary)
             }
             .foregroundStyle(.white)
         }

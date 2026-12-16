@@ -65,7 +65,9 @@ final class CompanionSession: ObservableObject {
         }
         return CompanionContext(profile: store.profile, intake: store.balance(), gtg: health?.gtg, sleep: health?.sleep, load: health?.loadSummary,
                                 sessions: SessionSummary.load().sorted { $0.ended > $1.ended }, plan: plans?.activePlan?.plan, routine: plans?.routine()?.day,
-                                recentTurns: turns, localTime: formatter.string(from: .now))
+                                recentTurns: turns, localTime: formatter.string(from: .now), goal: Goal.load(),
+                                currentWeightKg: health?.body.latestWeight()?.0 ?? store.profile.kg,
+                                weeklyWeightChange: health?.body.weeklyChangeFraction(), waterTodayMl: health?.body.water(on: .now))
     }
 
     func adjustPlan(note: String, plan: PlanResponse, performance: [[String: Any]]) async throws -> (PlanAdjustResponse, AIReply) {

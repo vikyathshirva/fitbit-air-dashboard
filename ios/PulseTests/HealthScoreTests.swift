@@ -56,6 +56,40 @@ final class HealthScoreTests: XCTestCase {
         XCTAssertEqual(empty.score, 50)
     }
 
+    func testHydrationAndWeightTrend() {
+        var input = Scores.GTGInput()
+        input.hydrationFraction = 0.5
+        let dry = Scores.gtg(input)
+        XCTAssertEqual(dry.hydration, 50)
+        XCTAssertEqual(dry.score, 50)
+        input.hydrationFraction = 1.2
+        XCTAssertEqual(Scores.gtg(input).hydration, 100)
+        input.weeklyWeightChange = -0.02
+        input.goalKind = "cut"
+        let crash = Scores.gtg(input)
+        XCTAssertEqual(crash.weightTrend, 40)
+        XCTAssertTrue(crash.reason.lowercased().contains("dropping"))
+        input.weeklyWeightChange = -0.005
+        XCTAssertEqual(Scores.gtg(input).weightTrend, 100)
+        input.goalKind = "gain"
+        XCTAssertEqual(Scores.gtg(input).weightTrend, 50)
+    }
+
+    func testGoalProgress() {
+        let goal = Goal(kind: .cut, text: "lose 5 kg", startDate: Calendar.current.date(byAdding: .day, value: -30, to: .now)!,
+                        deadline: Calendar.current.date(byAdding: .day, value: 60, to: .now)!, startWeightKg: 85, targetWeightKg: 80)
+        XCTAssertEqual(goal.totalDays, 90)
+        XCTAssertEqual(goal.daysLeft, 60)
+        XCTAssertEqual(goal.weightProgress(current: 83)!, 0.4, accuracy: 0.001)
+        XCTAssertNil(goal.weightProgress(current: nil))
+        var log = BodyLog()
+        for offset in 0..<14 {
+            let date = Calendar.current.date(byAdding: .day, value: -offset, to: .now)!
+            log.days[Meal.dayKey(date)] = BodyLog.Day(weightKg: offset < 7 ? 84 : 85)
+        }
+        XCTAssertEqual(log.weeklyChangeFraction()!, -1.0 / 85, accuracy: 0.0001)
+    }
+
     func testLoadFromSessions() {
         let session = SessionSummary(ended: Date().timeIntervalSince1970 * 1000, started: nil, tracked: 1800, kcal: nil, load: nil, mode: "cardio", times: [600, 600, 600, 0], series: nil)
         XCTAssertEqual(TrainingMetrics.load(of: session), (10 * 1 + 10 * 2 + 10 * 3) / 10, accuracy: 0.001)

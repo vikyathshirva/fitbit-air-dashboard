@@ -44,6 +44,9 @@ enum Scores {
         var yesterdayLoad: Double = 0
         var checkInEnergy: Int?
         var checkInSoreness: Int?
+        var hydrationFraction: Double?       // yesterday's water / target
+        var weeklyWeightChange: Double?      // fraction of body weight per week, + is gain
+        var goalKind: String?
     }
 
     struct GTG: Equatable {
@@ -58,6 +61,8 @@ enum Scores {
         var yesterdayPenalty: Double
         var checkIn: Double
         var reason: String
+        var hydration: Double?
+        var weightTrend: Double?
     }
 
     static func gtg(_ input: GTGInput) -> GTG {
@@ -91,6 +96,24 @@ enum Scores {
             components.append(("Load", clamp(score), 0.25, reasonLow, "load balanced"))
         }
 
+        if let hydration = input.hydrationFraction {
+            components.append(("Hydration", clamp(100 * hydration), 0.10, "under-hydrated yesterday", "well hydrated"))
+        }
+        if let change = input.weeklyWeightChange {
+            // On a cut, losing faster than 1% a week reads as under-fuelling; on a gain, losing reads as under-eating.
+            let cutting = ["cut", "abs", "recomp"].contains(input.goalKind ?? "")
+            let gaining = input.goalKind == "gain"
+            var score = 85.0
+            var low = "weight trend off plan"
+            if cutting {
+                if change < -0.015 { score = 40; low = "weight dropping fast: eat more" } else if change < -0.0025 { score = 100 } else if change > 0.005 { score = 60; low = "weight creeping up on the cut" }
+            } else if gaining {
+                if change > 0.01 { score = 60; low = "weight rising fast: mostly fat" } else if change > 0.001 { score = 100 } else if change < -0.0025 { score = 50; low = "losing weight on a gain: eat more" }
+            } else if abs(change) > 0.01 {
+                score = 60
+            }
+            components.append(("Weight", clamp(score), 0.05, low, "weight trend on plan"))
+        }
         let weightSum = components.reduce(0) { $0 + $1.weight }
         var score = weightSum > 0 ? components.reduce(0) { $0 + $1.score * $1.weight } / weightSum : 50
         let penalty: Double = (input.yesterdayZone3Minutes > 20 || (input.load.map { input.yesterdayLoad > 1.5 * max(0.1, $0.chronic) } ?? false)) ? -10 : 0
@@ -101,7 +124,7 @@ enum Scores {
         let confidence: ConfidenceLevel = weightSum >= 0.85 ? .high : weightSum >= 0.55 ? .medium : .low
         var reason = components.isEmpty ? "No inputs yet: connect Apple Health or record sessions" : "all inputs near your baseline"
         // The limiting factor first; otherwise whatever stands out most.
-        if let lowest = components.min(by: { $0.score < $1.score }), lowest.score < 40 {
+        if let lowest = components.min(by: { $0.score < $1.score }), lowest.score <= 40 {
             reason = lowest.reasonLow
         } else if let extreme = components.max(by: { abs($0.score - 50) < abs($1.score - 50) }), abs(extreme.score - 50) >= 12 {
             reason = extreme.score < 50 ? extreme.reasonLow : extreme.reasonHigh
@@ -110,6 +133,7 @@ enum Scores {
         func pick(_ name: String) -> Double? { components.first { $0.name == name }?.score }
         return GTG(score: score.rounded(), band: band, confidence: confidence, confidenceWeight: weightSum,
                    hrv: pick("HRV"), restingHR: pick("Resting HR"), sleep: pick("Sleep"), load: pick("Load"),
-                   yesterdayPenalty: penalty, checkIn: checkIn, reason: reason.prefix(1).uppercased() + reason.dropFirst())
+                   yesterdayPenalty: penalty, checkIn: checkIn, reason: reason.prefix(1).uppercased() + reason.dropFirst(),
+                   hydration: pick("Hydration"), weightTrend: pick("Weight"))
     }
 }

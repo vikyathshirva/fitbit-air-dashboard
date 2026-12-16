@@ -10,6 +10,8 @@ struct RootView: View {
     @StateObject private var model: HealthModel
     @StateObject private var plans: PlanStore
     @State private var tab = 0
+    @State private var showGoal = false
+    @State private var planText: String?
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -65,6 +67,15 @@ struct RootView: View {
             if let toTarget = note.userInfo?["toTarget"] as? Int { plans.detectedRestReady(toTarget: toTarget) }
         }
         .onOpenURL { url in _ = ShortcutProvider.shared.handle(url) }
+        .onAppear {
+            if Goal.load() == nil, !UserDefaults.standard.bool(forKey: "companion.goalPrompted"), !ProcessInfo.processInfo.arguments.contains("-companionDemo") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showGoal = true }
+            }
+        }
+        .sheet(isPresented: $showGoal) { GoalSetupView(onPlan: { planText = $0; tab = 3 }) }
+        .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { seed in
+            PlanCreateView(initialPrompt: seed.text).environmentObject(plans).environmentObject(session)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await health.refresh(); await WorkoutWriter.shared.sync(SessionSummary.load()); publishWidgets() } }
             if phase == .background { publishWidgets() }
@@ -77,6 +88,8 @@ struct RootView: View {
     }
 }
 
+struct PlanSeed: Identifiable { var text: String; var id: String { text } }
+
 extension RootView {
     /// The GTG and Food widgets read this from the App Group.
     func publishWidgets() {
@@ -85,7 +98,8 @@ extension RootView {
         CompanionWidgetState(gtgScore: gtg.confidence == .low && gtg.hrv == nil && gtg.sleep == nil && gtg.load == nil ? nil : Int(gtg.score),
                              band: gtg.band.rawValue, reason: gtg.reason, confidence: gtg.confidence.rawValue + " confidence",
                              intakeKcal: balance.intake, targetKcal: balance.target, remainingKcal: balance.remaining,
-                             proteinG: balance.protein, proteinTargetG: balance.proteinTarget, burnedKcal: balance.burned, updated: .now).save()
+                             proteinG: balance.protein, proteinTargetG: balance.proteinTarget, burnedKcal: balance.burned,
+                             goalText: Goal.load()?.text, goalDaysLeft: Goal.load()?.daysLeft, updated: .now).save()
         WidgetCenter.shared.reloadTimelines(ofKind: "PulseGTGWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "PulseFoodWidget")
     }

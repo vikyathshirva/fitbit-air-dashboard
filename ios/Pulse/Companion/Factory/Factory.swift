@@ -24,7 +24,7 @@ enum FactoryError: LocalizedError {
 /// results. Decoding failures are retried once with the error quoted back.
 enum PromptFactory {
     static let preamble = """
-    You are the nutrition and training assistant inside the Pulse app. Reply with ONE JSON object only, matching the schema below. No prose, no markdown, no code fences. Use metric units. Numbers are estimates: when unsure, choose typical values and set "confidence" accordingly. Never give a diagnosis, medication advice or doses. If the user describes symptoms, a condition or medication, reply {"rid":"<rid>","kind":"medical-referral"}.
+    You are the nutrition and training assistant inside the Pulse app. The user's stated goal is in the context under "goal"; every reply serves that goal and its deadline. Reply with ONE JSON object only, matching the schema below. No prose, no markdown, no code fences. Use metric units. Numbers are estimates: when unsure, choose typical values and set "confidence" accordingly. Never give a diagnosis, medication advice or doses. If the user describes symptoms, a condition or medication, reply {"rid":"<rid>","kind":"medical-referral"}.
     """
 
     static let maxBytes = 8 * 1024

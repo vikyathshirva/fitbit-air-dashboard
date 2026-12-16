@@ -22,9 +22,23 @@ final class HealthWriter {
          (.dietarySodium, .gramUnit(with: .milli), { meal in meal.items.compactMap(\.sodium).isEmpty ? nil : meal.items.reduce(0) { $0 + ($1.sodium ?? 0) } })]
     }
 
+    func writeWeight(_ kg: Double) async {
+        guard HealthWriter.enabled, let type = HKQuantityType.quantityType(forIdentifier: .bodyMass) else { return }
+        let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: kg), start: .now, end: .now)
+        _ = try? await store.save(sample)
+    }
+
+    func writeWater(_ ml: Double) async {
+        guard HealthWriter.enabled, let type = HKQuantityType.quantityType(forIdentifier: .dietaryWater) else { return }
+        let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: .literUnit(with: .milli), doubleValue: ml), start: .now, end: .now)
+        _ = try? await store.save(sample)
+    }
+
     func authorise() async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
-        let share = Set(types.compactMap { HKQuantityType.quantityType(forIdentifier: $0.0) })
+        var share = Set(types.compactMap { HKQuantityType.quantityType(forIdentifier: $0.0) })
+        if let mass = HKQuantityType.quantityType(forIdentifier: .bodyMass) { share.insert(mass) }
+        if let water = HKQuantityType.quantityType(forIdentifier: .dietaryWater) { share.insert(water) }
         return (try? await store.requestAuthorization(toShare: share, read: [])) != nil
     }
 

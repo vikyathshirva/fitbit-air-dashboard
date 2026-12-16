@@ -158,10 +158,11 @@ struct TrainView: View {
 
 /// Describe the plan you want; the structured week comes back as a card to accept.
 struct PlanCreateView: View {
+    var initialPrompt: String?
     @EnvironmentObject private var plans: PlanStore
     @EnvironmentObject private var session: CompanionSession
     @Environment(\.dismiss) private var dismiss
-    @State private var prompt = "4 days a week, hypertrophy, dumbbells and a bench, 45 minutes a session"
+    @State private var prompt = ""
     @State private var working = false
     @State private var result: PlanResponse?
     @State private var error: String?
@@ -197,6 +198,12 @@ struct PlanCreateView: View {
                         if let usage { Text(usage).font(.caption2).foregroundStyle(.secondary) }
                         Button("Use this plan") { plans.adopt(result, prompt: prompt); dismiss() }.buttonStyle(.borderedProminent).tint(Color(hex: "#0a84ff"))
                     } header: { Text("Week 1 of \(result.weeks.count)").textCase(nil) }
+                }
+            }
+            .onAppear {
+                if prompt.isEmpty {
+                    let goal = Goal.load()?.text
+                    prompt = (initialPrompt ?? goal).map { $0 + ". 4 days a week, 45 minutes a session, " } ?? "4 days a week, hypertrophy, dumbbells and a bench, 45 minutes a session"
                 }
             }
             .navigationTitle("New plan")
