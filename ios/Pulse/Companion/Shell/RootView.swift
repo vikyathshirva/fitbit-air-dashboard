@@ -11,7 +11,10 @@ struct RootView: View {
         let arguments = ProcessInfo.processInfo.arguments
         let store = FoodStore()
         let choice = UserDefaults.standard.string(forKey: "companion.provider") ?? (OpenAIProvider.isConfigured ? "openai" : "shortcut")
-        let provider: AIProvider = arguments.contains("-fakeProvider") ? FakeProvider() : choice == "openai" ? OpenAIProvider() : ShortcutProvider.shared
+        let provider: AIProvider
+        if arguments.contains("-fakeProvider") { provider = FakeProvider() }
+        else if choice == "openai" { provider = OpenAIProvider() }
+        else { provider = ShortcutProvider.shared }
         _store = StateObject(wrappedValue: store)
         _session = StateObject(wrappedValue: CompanionSession(store: store, provider: provider))
         if arguments.contains("-companionDemo") { store.seedDemo() }
