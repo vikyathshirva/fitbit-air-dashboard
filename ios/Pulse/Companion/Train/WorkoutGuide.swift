@@ -67,15 +67,17 @@ final class WorkoutGuide: ObservableObject {
         return "Rest until the ring turns green"
     }
 
+    @Published private(set) var needsDay = false
+
     private func receive(_ info: [AnyHashable: Any]) {
-        let recording = info["recording"] as? Bool ?? false
+        let connected = info["connected"] as? Bool ?? false
         let strength = info["strength"] as? Bool ?? false
         live = Live(bpm: info["bpm"] as? Int, restState: info["restState"] as? String, restSet: info["restSet"] as? Int ?? 0,
                     restTarget: info["restTarget"] as? Int, restElapsed: info["restElapsed"] as? Int, restPeak: info["restPeak"] as? Int,
                     maximum: info["maximum"] as? Int)
-        if recording && strength && !active {
+        if connected && strength && !active {
             begin()
-        } else if (!recording || !(info["connected"] as? Bool ?? false)) && active {
+        } else if (!connected || !strength) && active {
             finish()
         }
         guard active else { return }
@@ -85,16 +87,46 @@ final class WorkoutGuide: ObservableObject {
 
     private func begin() {
         routine = plans.routine()
-        guard routine != nil else { return }
         active = true
         dismissed = false
         startedAt = .now
         cappedRests = 0
-        exerciseIndex = firstIncompleteExercise()
         phase = .ready
-        plans.currentExercise = exercise?.name
-        message = exercise.map { "First up: \($0.name). \(describe($0)). Start when you're set." } ?? "No exercises planned today; sets will still be logged."
+        if routine != nil {
+            needsDay = false
+            exerciseIndex = firstIncompleteExercise()
+            plans.currentExercise = exercise?.name
+            message = exercise.map { "First up: \($0.name). \(describe($0)). Start when you're set." } ?? "Sets will be logged as you go."
+        } else {
+            needsDay = plans.activePlan?.plan != nil
+            message = needsDay ? "No planned day today. Pick a day from the plan, or train free and I'll log the sets."
+                               : "No plan yet. Sets are logged as free sets; create a plan in Train to get cues."
+            plans.currentExercise = nil
+        }
         requestNotifications()
+    }
+
+    /// Days of the active plan, for a day without a routine.
+    var planDays: [(label: String, day: PlanResponse.Day, week: Int)] {
+        guard let plan = plans.activePlan?.plan else { return [] }
+        let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        return plan.weeks.enumerated().flatMap { weekIndex, week in
+            week.days.map { (label: (plan.weeks.count > 1 ? "W\(weekIndex + 1) " : "") + names[max(0, min(6, $0.weekday - 1))] + " · " + $0.focus, day: $0, week: weekIndex) }
+        }
+    }
+
+    func useDay(_ day: PlanResponse.Day, week: Int) {
+        guard let record = plans.activePlan else { return }
+        routine = PlanStore.Routine(plan: record, weekIndex: week, day: day)
+        needsDay = false
+        exerciseIndex = firstIncompleteExercise()
+        plans.currentExercise = exercise?.name
+        message = exercise.map { "Doing \(day.focus). First up: \($0.name). \(describe($0))." } ?? "Sets will be logged as you go."
+    }
+
+    func trainFree() {
+        needsDay = false
+        message = "Free session: sets are logged under Free sets with their peak heart rate."
     }
 
     private func finish() {
@@ -164,7 +196,12 @@ final class WorkoutGuide: ObservableObject {
     private func setEnded(_ info: [AnyHashable: Any]) {
         guard active else { return }
         // PlanStore has already logged the set; take over its reps/weight prompt.
-        pendingSet = plans.pendingSet
+        if let logged = plans.pendingSet {
+            pendingSet = logged
+        } else if exercise == nil {
+            pendingSet = plans.logSet(exercise: "Free sets", reps: nil, weightKg: nil, seconds: info["duration"] as? Int, detected: true,
+                                      setIndex: info["index"] as? Int, peakBPM: info["peak"] as? Int, routine: routine)
+        }
         plans.pendingSet = nil
         let peak = info["peak"] as? Int
         var text = "Set \(setsDone) done" + (peak.map { " · peak \($0) bpm" } ?? "") + ". How many reps, and what weight?"

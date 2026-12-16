@@ -45,7 +45,7 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
             "bpm": snapshot.bpm as Any, "recording": snapshot.recording, "paused": snapshot.paused, "connected": snapshot.connected,
             "restState": snapshot.rest?.state as Any, "restSet": snapshot.rest?.set as Any, "restTarget": snapshot.rest?.target as Any,
             "restElapsed": snapshot.rest?.elapsed as Any, "restPeak": snapshot.rest?.peak as Any, "maximum": snapshot.maximum as Any,
-            "strength": snapshot.rest != nil,
+            "strength": snapshot.strength ?? (snapshot.rest != nil),
         ])
         share(snapshot)
         Task { await mirror(snapshot, source: body["source"] as? String ?? "fitbit") }
@@ -104,6 +104,7 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         var kcal: Double?
         var rest: PulseActivityAttributes.RestInfo?
         var maximum: Int?
+        var strength: Bool?
         var trace: [Int]?
         var beats: Double?
         var tick: Int?

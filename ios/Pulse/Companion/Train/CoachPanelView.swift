@@ -34,6 +34,20 @@ struct CoachPanelView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(guide.message).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            if guide.needsDay {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Array(guide.planDays.enumerated()), id: \.offset) { _, item in
+                            Button(item.label) { guide.useDay(item.day, week: item.week) }
+                                .font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(Color(hex: "#0a84ff").opacity(0.35), in: Capsule()).foregroundStyle(.white)
+                        }
+                        Button("Train free") { guide.trainFree() }
+                            .font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(Color.white.opacity(0.1), in: Capsule()).foregroundStyle(.white)
+                    }
+                }
+            }
             if guide.pendingSet != nil { entryRow }
             if guide.exercises.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
