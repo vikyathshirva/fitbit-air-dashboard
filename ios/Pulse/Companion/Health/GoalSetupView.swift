@@ -53,9 +53,9 @@ struct GoalSetupView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Not now") { UserDefaults.standard.set(true, forKey: "companion.goalPrompted"); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Menu {
-                        Button("Save and create a plan") { save(); let goalText = text; dismiss(); onPlan?(goalText) }
+                        Button("Save and build a plan") { save(); let goalText = text; dismiss(); onPlan?(goalText) }
                         Button("Save only") { save(); dismiss() }
-                    } label: { Text("Save") }
+                    } label: { Text("Next") }
                     .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

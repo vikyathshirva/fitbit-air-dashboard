@@ -128,8 +128,8 @@ struct RootView: View {
         .sheet(item: Binding(get: { router.goalDraft.map { PlanSeed(text: $0) } }, set: { router.goalDraft = $0?.text })) { seed in
             GoalSetupView(initialText: seed.text).environmentObject(store).environmentObject(model)
         }
-        .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { seed in
-            PlanCreateView(initialPrompt: seed.text).environmentObject(plans).environmentObject(session)
+        .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { _ in
+            PlanChatView(mode: .create).environmentObject(plans).environmentObject(coach.session).environmentObject(router)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await health.refresh(); await WorkoutWriter.shared.sync(SessionSummary.load()); await model.refreshBriefing(reason: Calendar.current.component(.hour, from: .now) < 12 ? "morning" : "update"); publishWidgets() } }

@@ -47,7 +47,7 @@ struct HealthView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { router.tab = 4 } label: { Label("Ask Coach", systemImage: "bubble.left.and.text.bubble.right") } } }
             .sheet(isPresented: $showGoal) { GoalSetupView(onPlan: { planText = $0 }) }
-            .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { seed in PlanCreateView(initialPrompt: seed.text) }
+            .sheet(item: Binding(get: { planText.map { PlanSeed(text: $0) } }, set: { planText = $0?.text })) { _ in PlanChatView(mode: .create) }
             .refreshable { await health.refresh(force: true); refreshTick += 1 }
             .task { await health.refresh(); await model.refreshBriefing(reason: Calendar.current.component(.hour, from: .now) < 12 ? "morning" : "update") }
             .sheet(isPresented: $showCheckIn) { CheckInView() }

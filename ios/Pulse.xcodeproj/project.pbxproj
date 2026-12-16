@@ -31,6 +31,7 @@
 		43F5B5A53371895BFE97A565 /* CompanionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C9993A523349F882C1D6952 /* CompanionTests.swift */; };
 		43FE87C29DCF53BF0B8E67FB /* WorkoutWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46F3AAE25BA33451347FB3E /* WorkoutWriter.swift */; };
 		45A99CE20E14662637AA8D84 /* PulseWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 658BC99EE552C7E68CBA5EB8 /* PulseWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		48573062EB3E707D0DCAB8EF /* PlanChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60FD4AE049076C1A65F0467D /* PlanChatView.swift */; };
 		5785474838B264766C88726C /* ZonesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419B87AAF168D5CC94B71DA8 /* ZonesView.swift */; };
 		5A4D5E1C0B4D4838CF4BE88B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0996F88FAB6809D87E10955B /* ContentView.swift */; };
 		5C420F4CFE1F726CA94D9849 /* Providers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A93C514CD294258518A607A /* Providers.swift */; };
@@ -185,6 +186,7 @@
 		52AC3B840F939960FBB6DDBE /* DotDigits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotDigits.swift; sourceTree = "<group>"; };
 		5C9993A523349F882C1D6952 /* CompanionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionTests.swift; sourceTree = "<group>"; };
 		60FC1E2FE633659C67339EBB /* WatchWorkoutPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkoutPage.swift; sourceTree = "<group>"; };
+		60FD4AE049076C1A65F0467D /* PlanChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanChatView.swift; sourceTree = "<group>"; };
 		616C87188CFB35B80E39A3C0 /* LiveAudioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAudioTests.swift; sourceTree = "<group>"; };
 		658BC99EE552C7E68CBA5EB8 /* PulseWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PulseWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6A93C514CD294258518A607A /* Providers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Providers.swift; sourceTree = "<group>"; };
@@ -312,6 +314,7 @@
 				6EE8FCFBAE33DA31A972FFBD /* ExerciseLibrary.swift */,
 				023A95E2AC12C01BB2753CE8 /* exercises.json */,
 				21D33C497ABF170F66DB6924 /* PlanAdjustView.swift */,
+				60FD4AE049076C1A65F0467D /* PlanChatView.swift */,
 				CF74915EB242763A016A5C29 /* PlanEditor.swift */,
 				AE8612F8C939C2FCF8258862 /* PlanStore.swift */,
 				90D5F18F9668C82AE10CC7DC /* TrainView.swift */,
@@ -686,6 +689,7 @@
 				8EDA4A96D6D39FE815AA5D20 /* MonitorTrace.swift in Sources */,
 				B701EDD5754A7F9605860AF1 /* OpenAIProvider.swift in Sources */,
 				0B60DB84350BA197AC0051EA /* PlanAdjustView.swift in Sources */,
+				48573062EB3E707D0DCAB8EF /* PlanChatView.swift in Sources */,
 				DD3C3CE721AF5AFF92920FDC /* PlanEditor.swift in Sources */,
 				6E11AD0EB3DB69E53EE28D0D /* PlanStore.swift in Sources */,
 				F0E973E58EF7301D7FD0DC72 /* ProfileView.swift in Sources */,

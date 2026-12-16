@@ -29,8 +29,8 @@ struct TrainView: View {
                 ToolbarItem(placement: .topBarLeading) { Button { router.tab = 4 } label: { Label("Ask Coach", systemImage: "bubble.left.and.text.bubble.right") } }
                 ToolbarItem(placement: .topBarTrailing) { Button { showCreate = true } label: { Image(systemName: plans.activePlan == nil ? "plus" : "arrow.triangle.2.circlepath") } }
             }
-            .sheet(isPresented: $showCreate) { PlanCreateView() }
-            .sheet(isPresented: $showAdjust) { PlanAdjustView() }
+            .sheet(isPresented: $showCreate) { PlanChatView(mode: .create) }
+            .sheet(isPresented: $showAdjust) { PlanChatView(mode: .update) }
             .sheet(item: $plans.pendingSet) { log in SetEntryView(log: log) }
             .sheet(item: Binding(get: { manualExercise.map { ManualSet(exercise: $0) } }, set: { manualExercise = $0?.exercise })) { manual in
                 ManualSetView(exercise: manual.exercise)
@@ -138,8 +138,7 @@ struct TrainView: View {
                     }
                 }
             }
-            Button { showAdjust = true } label: { Label("Adjust from last week", systemImage: "wand.and.stars") }
-            Button("Remove this plan", role: .destructive) { confirmRemove = true }
+            Button { showAdjust = true } label: { Label("Update or remove this plan", systemImage: "wand.and.stars") }
         } header: {
             Text(plan.name).textCase(nil)
         } footer: {
