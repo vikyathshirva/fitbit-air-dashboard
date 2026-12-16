@@ -5,8 +5,10 @@ import UIKit
 /// The food chat: type what you ate, attach a photo, a camera shot or a PDF,
 /// get item cards back, fix portions, log. Replies come only as cards.
 struct FoodChatView: View {
+    var asSheet = false
     @EnvironmentObject private var store: FoodStore
     @EnvironmentObject private var session: CompanionSession
+    @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var attachments: [Attachment] = []
     @State private var photoItem: PhotosPickerItem?
@@ -44,10 +46,12 @@ struct FoodChatView: View {
                 composer
             }
             .background(Color.black)
-            .navigationTitle("Food")
+            .navigationTitle(asSheet ? "Coach" : "Food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { showSettings = true } label: { Image(systemName: "gearshape") } }
+                ToolbarItem(placement: .topBarLeading) {
+                    if asSheet { Button("Done") { dismiss() } } else { Button { showSettings = true } label: { Image(systemName: "gearshape") } }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showDay = true } label: { Label(dayLabel, systemImage: "chart.pie") }
                 }
@@ -107,7 +111,7 @@ struct FoodChatView: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("What did you eat?").font(.title3.weight(.semibold))
+            Text(asSheet ? "Ask about today" : "What did you eat?").font(.title3.weight(.semibold))
             Text("Type it, or add a photo of a label or menu, or a PDF. You get the items back with calories and macros to check before logging. You can also ask for ideas: \"what should I have for dinner to hit my protein?\" Replies are estimates.")
                 .font(.footnote).foregroundStyle(.secondary)
             Text(session.provider is ShortcutProvider

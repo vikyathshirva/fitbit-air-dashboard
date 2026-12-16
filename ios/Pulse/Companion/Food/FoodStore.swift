@@ -33,7 +33,7 @@ final class FoodStore: ObservableObject {
                 ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             configuration = ModelConfiguration(url: folder.appendingPathComponent("Companion.store"))
         }
-        container = try! ModelContainer(for: Meal.self, FoodItemRecord.self, configurations: configuration)
+        container = try! ModelContainer(for: Meal.self, FoodItemRecord.self, PlanRecord.self, SetLog.self, configurations: configuration)
         context = container.mainContext
         profile = ProfileExtra.load()
     }

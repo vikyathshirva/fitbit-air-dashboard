@@ -12,6 +12,9 @@ final class CompanionSession: ObservableObject {
     let log = PromptLog()
     private let store: FoodStore
     private(set) var provider: AIProvider
+    /// Set by the root once the other stores exist; the context reads them live.
+    var health: HealthModel?
+    var plans: PlanStore?
 
     private static var file: URL {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -48,12 +51,28 @@ final class CompanionSession: ObservableObject {
 
     func use(_ provider: AIProvider) { self.provider = provider }
 
-    private func context() -> PromptContext {
-        let balance = store.balance()
+    /// The shared context every template receives.
+    func context() -> CompanionContext {
         let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return PromptContext(profile: store.profile, eatenKcal: balance.intake, targetKcal: balance.target ?? 0,
-                             localTime: formatter.string(from: .now), cuisineHint: store.profile.cuisineHint)
+        formatter.dateFormat = "EEE HH:mm"
+        let turns: [String] = entries.suffix(8).compactMap { entry in
+            switch entry.content {
+            case .user(let text, _): return text.isEmpty ? nil : "user: " + String(text.prefix(160))
+            case .food(let response, let logged): return "assistant: " + (logged ? "logged " : "suggested ") + response.items.map { "\($0.name) \(Int($0.kcal)) kcal" }.joined(separator: ", ")
+            case .answer(let answer): return "assistant: " + String((answer.headline ?? "").prefix(160))
+            default: return nil
+            }
+        }
+        return CompanionContext(profile: store.profile, intake: store.balance(), gtg: health?.gtg, sleep: health?.sleep, load: health?.loadSummary,
+                                sessions: SessionSummary.load().sorted { $0.ended > $1.ended }, plan: plans?.activePlan?.plan, routine: plans?.routine()?.day,
+                                recentTurns: turns, localTime: formatter.string(from: .now))
+    }
+
+    func createPlan(_ text: String) async throws -> (PlanResponse, AIReply) {
+        let rid = PromptFactory.newRid()
+        let prompt = PromptFactory.planPrompt(rid: rid, context: context(), text: text)
+        let (plan, usage) = try await PromptFactory.request(prompt, rid: rid, intent: .planCreate, provider: provider, log: log, as: PlanResponse.self)
+        return (plan, usage)
     }
 
     func send(_ text: String, attachments: [Attachment]) async {

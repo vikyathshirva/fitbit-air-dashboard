@@ -10,6 +10,7 @@ struct HealthView: View {
     @State private var showCheckIn = false
     @State private var showSleepEntry = false
     @State private var refreshTick = 0
+    @State private var showAsk = false
 
     var body: some View {
         NavigationStack {
@@ -32,6 +33,8 @@ struct HealthView: View {
             }
             .navigationTitle("Health")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showAsk = true } label: { Label("Ask Coach", systemImage: "bubble.left.and.text.bubble.right") } } }
+            .sheet(isPresented: $showAsk) { FoodChatView(asSheet: true) }
             .refreshable { await health.refresh(force: true); refreshTick += 1 }
             .task { await health.refresh() }
             .sheet(isPresented: $showCheckIn) { CheckInView() }

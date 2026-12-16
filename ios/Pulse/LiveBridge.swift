@@ -13,6 +13,8 @@ import WidgetKit
 final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
     private var activity: Activity<PulseActivityAttributes>?
     private var endTask: Task<Void, Never>?
+    private var lastRest: PulseActivityAttributes.RestInfo?
+    private var setStarted: Date?
     private var lastWidgetReload = Date.distantPast
     private var lastWidgetLive = false
     private let audio = LiveAudio()
@@ -38,6 +40,7 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         }
         guard type == "live", let snapshot = decode(body) else { return }
         UIApplication.shared.isIdleTimerDisabled = snapshot.recording
+        trackSets(snapshot.rest)
         share(snapshot)
         Task { await mirror(snapshot, source: body["source"] as? String ?? "fitbit") }
     }
@@ -65,6 +68,21 @@ final class LiveBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         guard edge || Date().timeIntervalSince(lastWidgetReload) >= interval else { return }
         lastWidgetReload = Date()
         WidgetCenter.shared.reloadTimelines(ofKind: LiveState.widgetKind)
+    }
+
+    /// A set that just ended, or a rest that reached its target, for the Train tab.
+    private func trackSets(_ rest: PulseActivityAttributes.RestInfo?) {
+        defer { lastRest = rest }
+        guard let rest else { setStarted = nil; return }
+        if rest.state == "working", lastRest?.state != "working" { setStarted = Date() }
+        if rest.state != "working", lastRest?.state == "working" {
+            let duration = setStarted.map { Int(Date().timeIntervalSince($0).rounded()) }
+            NotificationCenter.default.post(name: .companionSetEnded, object: nil,
+                                            userInfo: ["index": rest.set, "peak": rest.peak as Any, "duration": duration as Any])
+        }
+        if rest.state == "ready", lastRest?.state == "resting", let elapsed = rest.elapsed {
+            NotificationCenter.default.post(name: .companionRestReady, object: nil, userInfo: ["toTarget": elapsed])
+        }
     }
 
     private struct Snapshot: Decodable {

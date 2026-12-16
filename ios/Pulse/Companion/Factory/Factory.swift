@@ -20,29 +20,6 @@ enum FactoryError: LocalizedError {
     }
 }
 
-/// Everything the templates know about the user, as compact JSON.
-struct PromptContext {
-    var profile: ProfileExtra
-    var eatenKcal: Double
-    var targetKcal: Double
-    var localTime: String
-    var cuisineHint: String
-
-    func json() -> String {
-        var object: [String: Any] = [
-            "today": ["eaten_kcal": Int(eatenKcal.rounded()), "target_kcal": Int(targetKcal.rounded())],
-            "local_time": localTime,
-            "cuisine_hint": cuisineHint,
-        ]
-        var person: [String: Any] = [:]
-        if let kg = profile.kg { person["kg"] = kg }
-        if profile.goalOffset != 0 { person["goal"] = "\(Int(profile.goalOffset)) kcal/day" }
-        object["profile"] = person
-        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
-        return String(decoding: data, as: UTF8.self)
-    }
-}
-
 /// Builds requests from contracts/prompts.md and turns replies into typed
 /// results. Decoding failures are retried once with the error quoted back.
 enum PromptFactory {
@@ -55,7 +32,7 @@ enum PromptFactory {
 
     static func newRid() -> String { String(UUID().uuidString.prefix(8)).lowercased() }
 
-    static func foodPrompt(rid: String, context: PromptContext, text: String, attachmentText: String?) -> String {
+    static func foodPrompt(rid: String, context: CompanionContext, text: String, attachmentText: String?) -> String {
         let system = """
         \(preamble)
         rid: \(rid)
@@ -65,12 +42,22 @@ enum PromptFactory {
         return assemble(system: system, context: context.json(), user: text, attachmentText: attachmentText)
     }
 
-    static func questionPrompt(rid: String, context: PromptContext, text: String) -> String {
+    static func questionPrompt(rid: String, context: CompanionContext, text: String) -> String {
         let system = """
         \(preamble)
         rid: \(rid)
-        Task: answer a short nutrition or training question for this user in at most six points. Use the context numbers when relevant. Cite the type of source you rely on in "sources" (a guideline, a position stand, a textbook), not URLs. If the question is medical, reply with kind "medical-referral". If it is not about nutrition, training, sleep or recovery, reply with kind "off-topic".
+        Task: you are this user's coach for food, training, sleep and recovery, continuing a conversation. "recent_conversation" holds the last turns; "profile", "today", "readiness", "recent_sessions" and "plan" are live data. Answer the question or concern directly, in a warm, plain voice: "headline" is one sentence that answers it, "points" up to five short supporting points with the relevant numbers. Suggest concrete foods or sessions when asked. Cite the type of source you rely on in "sources" (a guideline, a position stand, a textbook), not URLs. If the question is medical, reply with kind "medical-referral". If it is unrelated to food, training, sleep or recovery, reply with kind "off-topic".
         Schema: \(Contracts.schemaText("answer"))
+        """
+        return assemble(system: system, context: context.json(), user: text, attachmentText: nil)
+    }
+
+    static func planPrompt(rid: String, context: CompanionContext, text: String) -> String {
+        let system = """
+        \(preamble)
+        rid: \(rid)
+        Task: write a training plan the user can follow in the Pulse app. Respect the days per week, equipment, time per session and goal. Prescribe sets with reps (or seconds), a load note and rest seconds. Use target_zone (1 easy, 2 moderate, 3 hard) for cardio and target_rpe for strength. Weekdays are 1 Monday to 7 Sunday. Keep exercise names conventional so they can be reused across weeks. Write one week unless asked for more. Explain the structure in "rationale" in one or two sentences, using the readiness and recent sessions in the context.
+        Schema: \(Contracts.schemaText("plan"))
         """
         return assemble(system: system, context: context.json(), user: text, attachmentText: nil)
     }

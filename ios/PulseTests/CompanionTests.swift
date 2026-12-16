@@ -54,7 +54,10 @@ final class CompanionTests: XCTestCase {
     }
 
     func testFoodPromptFitsTheShortcut() {
-        let context = PromptContext(profile: ProfileExtra(kg: 78), eatenKcal: 820, targetKcal: 2200, localTime: "13:10", cuisineHint: "South Asian")
+        let intake = FoodStore.DayBalance(intake: 820, protein: 44, carbs: 100, fat: 30, restingSoFar: 900, sessionKcal: 200, burned: 1100, target: 2200, remaining: 1380, balance: -280, proteinTarget: 125)
+        let context = CompanionContext(profile: ProfileExtra(kg: 78), intake: intake, gtg: nil, sleep: nil, load: nil, sessions: [], plan: nil, routine: nil,
+                                       recentTurns: ["user: had eggs", "assistant: logged eggs 150 kcal"], localTime: "Tue 13:10")
+        XCTAssertLessThan(context.json().utf8.count, 2048)
         let prompt = PromptFactory.foodPrompt(rid: "abcd1234", context: context, text: "chicken shawarma wrap and a mango lassi", attachmentText: String(repeating: "x", count: 10_000))
         XCTAssertLessThanOrEqual(prompt.utf8.count, PromptFactory.maxBytes)
         XCTAssertTrue(prompt.contains("\"rid\""))

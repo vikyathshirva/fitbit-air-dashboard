@@ -7,6 +7,7 @@ struct RootView: View {
     @StateObject private var session: CompanionSession
     @StateObject private var health: HealthStore
     @StateObject private var model: HealthModel
+    @StateObject private var plans: PlanStore
     @State private var tab = 0
     @Environment(\.scenePhase) private var scenePhase
 
@@ -22,8 +23,15 @@ struct RootView: View {
         _store = StateObject(wrappedValue: store)
         _session = StateObject(wrappedValue: CompanionSession(store: store, provider: provider))
         _health = StateObject(wrappedValue: health)
-        _model = StateObject(wrappedValue: HealthModel(health: health, food: store))
-        if arguments.contains("-companionDemo") { store.seedDemo(); health.seedDemo() }
+        let model = HealthModel(health: health, food: store)
+        let plans = PlanStore(context: store.context)
+        let session = CompanionSession(store: store, provider: provider)
+        session.health = model
+        session.plans = plans
+        _model = StateObject(wrappedValue: model)
+        _plans = StateObject(wrappedValue: plans)
+        _session = StateObject(wrappedValue: session)
+        if arguments.contains("-companionDemo") { store.seedDemo(); health.seedDemo(); plans.seedDemo() }
         if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count, let value = Int(arguments[index + 1]) { _tab = State(initialValue: value) }
     }
 
@@ -38,7 +46,7 @@ struct RootView: View {
             HealthView()
                 .tabItem { Label("Health", systemImage: "heart.text.square") }
                 .tag(2)
-            ComingSoon(title: "Train", detail: "Plans from a prompt, today's routine and set logging tied to your heart rate arrive in phase 4.")
+            TrainView()
                 .tabItem { Label("Train", systemImage: "dumbbell") }
                 .tag(3)
         }
@@ -46,7 +54,15 @@ struct RootView: View {
         .environmentObject(session)
         .environmentObject(health)
         .environmentObject(model)
+        .environmentObject(plans)
         .tint(Color(hex: "#ff3547"))
+        .onReceive(NotificationCenter.default.publisher(for: .companionSetEnded)) { note in
+            let info = note.userInfo ?? [:]
+            plans.detectedSetEnded(index: info["index"] as? Int ?? 0, peak: info["peak"] as? Int, duration: info["duration"] as? Int, routine: plans.routine())
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .companionRestReady)) { note in
+            if let toTarget = note.userInfo?["toTarget"] as? Int { plans.detectedRestReady(toTarget: toTarget) }
+        }
         .onOpenURL { url in _ = ShortcutProvider.shared.handle(url) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await health.refresh(); await WorkoutWriter.shared.sync(SessionSummary.load()) } }
@@ -59,6 +75,8 @@ struct RootView: View {
 
 extension Notification.Name {
     static let companionHistoryChanged = Notification.Name("companion.historyChanged")
+    static let companionSetEnded = Notification.Name("companion.setEnded")
+    static let companionRestReady = Notification.Name("companion.restReady")
 }
 
 struct ComingSoon: View {
