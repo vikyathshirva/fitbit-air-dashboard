@@ -37,6 +37,16 @@ final class CompanionTests: XCTestCase {
         }
     }
 
+    func testExerciseLibraryMatches() {
+        XCTAssertGreaterThan(ExerciseLibrary.entries.count, 800)
+        XCTAssertEqual(ExerciseLibrary.match("Goblet squat")?.name, "Goblet Squat")
+        XCTAssertEqual(ExerciseLibrary.match("DB bench press")?.name, "Dumbbell Bench Press")
+        XCTAssertEqual(ExerciseLibrary.match("Romanian deadlifts")?.name, "Romanian Deadlift")
+        XCTAssertNotNil(ExerciseLibrary.match("Overhead press"))
+        XCTAssertNil(ExerciseLibrary.match("Zorbing"))
+        XCTAssertEqual(ExerciseLibrary.match("Plank")?.imageURLs.count, 2)
+    }
+
     func testCoachReplyCarriesPlanEdits() throws {
         let reply = #"{"rid":"a","kind":"answer","headline":"Let's drop the third squat set.","points":["Rest to ready drifted +38%"],"plan_edits":[{"op":"remove-set","week":1,"weekday":2,"exercise":"Goblet squat","set_index":3,"reason":"drift"}],"plan_note":"One fewer squat set on Tuesday"}"#
         let answer = try PromptFactory.decode(reply, as: AnswerResponse.self)

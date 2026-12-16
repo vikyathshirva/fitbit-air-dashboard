@@ -62,7 +62,7 @@ struct RootView: View {
         TabView(selection: $router.tab) {
             MonitorView()
                 .sheet(isPresented: Binding(get: { guide.active && !guide.dismissed && router.tab == 0 }, set: { if !$0 { guide.dismissed = true } })) {
-                    CoachPanelView().environmentObject(guide).environmentObject(router)
+                    CoachPanelView().environmentObject(guide).environmentObject(router).environmentObject(coach)
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if guide.active && guide.dismissed {

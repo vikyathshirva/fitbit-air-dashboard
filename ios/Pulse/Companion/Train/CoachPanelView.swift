@@ -8,8 +8,10 @@ struct CoachPanelView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var reps = ""
     @State private var weight = ""
+    @State private var detent: PresentationDetent = .fraction(0.42)
 
     var body: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -75,10 +77,18 @@ struct CoachPanelView: View {
                     Button("Hide") { guide.dismissed = true; dismiss() }.font(.footnote)
                 }
             }
+            if detent == .large, let exercise = guide.exercise {
+                Divider().overlay(Color.white.opacity(0.15))
+                Text("How to do it").font(.subheadline.weight(.semibold))
+                ExerciseHowToView(name: exercise.name)
+            } else if guide.exercise != nil {
+                Text("Pull up for photos and steps").font(.caption2).foregroundStyle(.tertiary).frame(maxWidth: .infinity)
+            }
         }
         .padding(16)
+        }
         .foregroundStyle(.white)
-        .presentationDetents([.fraction(0.42), .large])
+        .presentationDetents([.fraction(0.42), .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.42)))
         .presentationBackground(Color(white: 0.08))
         .onChange(of: guide.pendingSet?.id) { _, _ in

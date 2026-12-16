@@ -129,6 +129,13 @@ final class CompanionSession: ObservableObject {
         return (answer, usage)
     }
 
+    /// Step-by-step form cues for an exercise the library doesn't know.
+    func describeExercise(_ name: String) async throws -> (AnswerResponse, AIReply) {
+        let rid = PromptFactory.newRid()
+        let prompt = PromptFactory.questionPrompt(rid: rid, context: context(), text: "How do I perform \(name) with good form? Reply with the exercise name as the headline and 4 to 6 numbered steps as points, one cue each, no safety disclaimer.")
+        return try await PromptFactory.request(prompt, rid: rid, intent: .question, provider: provider, log: log, as: AnswerResponse.self)
+    }
+
     func createPlan(_ text: String) async throws -> (PlanResponse, AIReply) {
         let rid = PromptFactory.newRid()
         let prompt = PromptFactory.planPrompt(rid: rid, context: context(), text: text)

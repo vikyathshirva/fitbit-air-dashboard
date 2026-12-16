@@ -314,6 +314,9 @@ struct ExerciseDetailView: View {
     var body: some View {
         let history = plans.performance(forExercise: exercise.name)
         List {
+            Section {
+                ExerciseHowToView(name: exercise.name)
+            } header: { Text("How to do it").textCase(nil) }
             if history.count > 1 {
                 Section("Peak heart rate per session") {
                     Chart(history) { entry in
