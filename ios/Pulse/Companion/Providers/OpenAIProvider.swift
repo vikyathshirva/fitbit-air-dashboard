@@ -23,7 +23,10 @@ final class OpenAIProvider: AIProvider {
 
     static var isConfigured: Bool { key != nil }
 
-    func send(_ request: AIRequest) async throws -> String {
+    /// USD per million tokens (input, output), from the pricing page, Dec 2026.
+    static let prices: [String: (Double, Double)] = ["gpt-4.1-mini": (0.40, 1.60), "gpt-4.1": (2.00, 8.00), "gpt-5-mini": (0.45, 3.60)]
+
+    func send(_ request: AIRequest) async throws -> AIReply {
         guard let key = OpenAIProvider.key else { throw FactoryError.provider("Add your OpenAI API key in Settings.") }
         var content: [[String: Any]] = [["type": "input_text", "text": request.prompt]]
         for image in request.images {
@@ -57,7 +60,10 @@ final class OpenAIProvider: AIProvider {
             }
         }
         guard !text.isEmpty else { throw FactoryError.provider("OpenAI sent an empty reply.") }
-        return text
+        let usage = object["usage"] as? [String: Any] ?? [:]
+        let input = usage["input_tokens"] as? Int ?? 0, output = usage["output_tokens"] as? Int ?? 0
+        let price = OpenAIProvider.prices[OpenAIProvider.model] ?? (2.0, 8.0)
+        return AIReply(text: text, inputTokens: input, outputTokens: output, costUSD: Double(input) * price.0 / 1e6 + Double(output) * price.1 / 1e6)
     }
 }
 

@@ -11,6 +11,7 @@ struct FoodChatView: View {
     @State private var attachments: [Attachment] = []
     @State private var photoItem: PhotosPickerItem?
     @State private var showCamera = false
+    @State private var showPhotos = false
     @State private var showFiles = false
     @State private var showDay = false
     @State private var showSettings = false
@@ -29,6 +30,8 @@ struct FoodChatView: View {
                         }
                         .padding(16)
                     }
+                    .scrollDismissesKeyboard(.interactively)
+                    .onTapGesture { focused = false }
                     .onChange(of: session.entries.count) { _, _ in
                         if let last = session.entries.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
@@ -56,6 +59,13 @@ struct FoodChatView: View {
             .sheet(isPresented: $showDay) { DayView() }
             .sheet(isPresented: $showSettings) { CompanionSettingsView() }
             .sheet(isPresented: $showCamera) { CameraPicker { image in attachments.append(.image(image, name: "Camera")) } }
+            .photosPicker(isPresented: $showPhotos, selection: $photoItem, matching: .images)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { focused = false }
+                }
+            }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf]) { result in
                 if case .success(let url) = result {
                     let copy = FileManager.default.temporaryDirectory.appendingPathComponent(url.lastPathComponent)
@@ -125,7 +135,7 @@ struct FoodChatView: View {
             }
             HStack(alignment: .bottom, spacing: 10) {
                 Menu {
-                    PhotosPicker(selection: $photoItem, matching: .images) { Label("Photo library", systemImage: "photo") }
+                    Button { showPhotos = true } label: { Label("Photo library", systemImage: "photo") }
                     Button { showCamera = true } label: { Label("Camera", systemImage: "camera") }
                     Button { showFiles = true } label: { Label("PDF", systemImage: "doc") }
                 } label: {

@@ -7,11 +7,18 @@ struct AIRequest {
     var images: [Data] = []
 }
 
+struct AIReply {
+    var text: String
+    var inputTokens: Int = 0
+    var outputTokens: Int = 0
+    var costUSD: Double = 0
+}
+
 protocol AIProvider {
     var name: String { get }
     var acceptsImages: Bool { get }
     var acceptsLongPrompts: Bool { get }
-    func send(_ request: AIRequest) async throws -> String
+    func send(_ request: AIRequest) async throws -> AIReply
 }
 
 /// ChatGPT on the user's own subscription, through a "Pulse Ask" shortcut
@@ -35,7 +42,11 @@ final class ShortcutProvider: AIProvider, ObservableObject {
 
     var isInstalledHint: Bool { UIApplication.shared.canOpenURL(URL(string: "shortcuts://")!) }
 
-    func send(_ request: AIRequest) async throws -> String {
+    func send(_ request: AIRequest) async throws -> AIReply {
+        AIReply(text: try await sendText(request))
+    }
+
+    private func sendText(_ request: AIRequest) async throws -> String {
         guard continuation == nil else { throw FactoryError.provider("Another request is still waiting for the shortcut.") }
         var components = URLComponents(string: "shortcuts://x-callback-url/run-shortcut")!
         components.queryItems = [
@@ -99,13 +110,13 @@ final class FakeProvider: AIProvider {
         self.delay = delay
     }
 
-    func send(_ request: AIRequest) async throws -> String {
+    func send(_ request: AIRequest) async throws -> AIReply {
         try? await Task.sleep(for: .seconds(delay))
-        if !replies.isEmpty { return replies.removeFirst() }
+        if !replies.isEmpty { return AIReply(text: replies.removeFirst()) }
         // Echo the schema example with the request's rid.
-        guard var example = Contracts.example("food-log", as: FoodLogResponse.self) else { return "{}" }
+        guard var example = Contracts.example("food-log", as: FoodLogResponse.self) else { return AIReply(text: "{}") }
         example.rid = request.rid
         let data = try JSONEncoder().encode(example)
-        return String(decoding: data, as: UTF8.self)
+        return AIReply(text: String(decoding: data, as: UTF8.self), inputTokens: 1800, outputTokens: 250, costUSD: 0.0011)
     }
 }

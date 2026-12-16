@@ -124,18 +124,23 @@ enum PromptFactory {
         guard prompt.utf8.count <= maxBytes || provider.acceptsLongPrompts else { throw FactoryError.tooLong(prompt.utf8.count) }
         let started = Date()
         var reply = try await provider.send(AIRequest(rid: rid, prompt: prompt, images: images))
+        var spent = reply
         do {
-            let result = try decode(reply, as: T.self)
-            log.record(rid: rid, intent: intent, provider: provider.name, prompt: prompt, reply: reply, status: "ok", seconds: Date().timeIntervalSince(started))
+            let result = try decode(reply.text, as: T.self)
+            log.record(rid: rid, intent: intent, provider: provider.name, prompt: prompt, reply: spent, status: "ok", seconds: Date().timeIntervalSince(started))
             return result
         } catch FactoryError.invalid(let detail) {
             reply = try await provider.send(AIRequest(rid: rid, prompt: retryPrompt(prompt, error: detail), images: images))
+            spent.inputTokens += reply.inputTokens
+            spent.outputTokens += reply.outputTokens
+            spent.costUSD += reply.costUSD
+            spent.text = reply.text
             do {
-                let result = try decode(reply, as: T.self)
-                log.record(rid: rid, intent: intent, provider: provider.name, prompt: prompt, reply: reply, status: "ok-retry", seconds: Date().timeIntervalSince(started))
+                let result = try decode(reply.text, as: T.self)
+                log.record(rid: rid, intent: intent, provider: provider.name, prompt: prompt, reply: spent, status: "ok-retry", seconds: Date().timeIntervalSince(started))
                 return result
             } catch {
-                log.record(rid: rid, intent: intent, provider: provider.name, prompt: prompt, reply: reply, status: "invalid", seconds: Date().timeIntervalSince(started))
+                log.record(rid: rid, intent: intent, provider: provider.name, prompt: prompt, reply: spent, status: "invalid", seconds: Date().timeIntervalSince(started))
                 throw error
             }
         }
@@ -154,7 +159,14 @@ final class PromptLog: ObservableObject {
         var status: String
         var seconds: Double
         var at: Date
+        var inputTokens: Int?
+        var outputTokens: Int?
+        var costUSD: Double?
     }
+
+    /// Spend recorded since the given date (API provider only).
+    func spent(since: Date) -> Double { entries.filter { $0.at >= since }.reduce(0) { $0 + ($1.costUSD ?? 0) } }
+    var spentAllTime: Double { UserDefaults.standard.double(forKey: "companion.spentUSD") }
 
     private static let key = "companion.promptLog"
     @Published private(set) var entries: [Entry]
@@ -167,9 +179,11 @@ final class PromptLog: ObservableObject {
         }
     }
 
-    func record(rid: String, intent: Intent, provider: String, prompt: String, reply: String, status: String, seconds: Double) {
+    func record(rid: String, intent: Intent, provider: String, prompt: String, reply: AIReply, status: String, seconds: Double) {
         entries.insert(Entry(rid: rid, intent: intent.rawValue, provider: provider, promptBytes: prompt.utf8.count,
-                             reply: String(reply.prefix(2000)), status: status, seconds: seconds, at: Date()), at: 0)
+                             reply: String(reply.text.prefix(2000)), status: status, seconds: seconds, at: Date(),
+                             inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, costUSD: reply.costUSD), at: 0)
+        if reply.costUSD > 0 { UserDefaults.standard.set(spentAllTime + reply.costUSD, forKey: "companion.spentUSD") }
         if entries.count > 100 { entries.removeLast(entries.count - 100) }
         if let data = try? JSONEncoder().encode(entries) { UserDefaults.standard.set(data, forKey: PromptLog.key) }
     }

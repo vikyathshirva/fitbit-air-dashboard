@@ -65,8 +65,10 @@ struct CompanionSettingsView: View {
                         }
                 } footer: { Text("Dietary energy, protein, carbohydrates, fat, fibre, sugar and sodium. Deleting a meal removes its entries.") }
                 Section {
+                    LabeledContent("Spent on the API, all time", value: String(format: "$%.3f", session.log.spentAllTime))
+                    LabeledContent("Last 7 days", value: String(format: "$%.3f", session.log.spent(since: Date().addingTimeInterval(-7 * 86_400))))
                     Button("Request log") { showLog = true }
-                }
+                } header: { Text("Usage").textCase(nil) } footer: { Text("Computed from the tokens OpenAI reports and its list prices; the shortcut route costs nothing.") }
             }
             .navigationTitle("Companion settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -134,7 +136,7 @@ struct RequestLogView: View {
                         Text(entry.intent).font(.subheadline.weight(.semibold))
                         Text(entry.status).font(.caption).foregroundStyle(entry.status.hasPrefix("ok") ? .green : .orange)
                         Spacer()
-                        Text(String(format: "%.1f s · %d KB", entry.seconds, entry.promptBytes / 1024)).font(.caption).foregroundStyle(.secondary)
+                        Text(String(format: "%.1f s · %d KB", entry.seconds, entry.promptBytes / 1024) + (entry.costUSD.map { $0 > 0 ? String(format: " · $%.4f", $0) : "" } ?? "")).font(.caption).foregroundStyle(.secondary)
                     }
                     Text(entry.reply).font(.caption2.monospaced()).lineLimit(6).foregroundStyle(.secondary)
                 }
